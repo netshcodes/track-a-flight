@@ -17,8 +17,14 @@ const UPSTREAM = 'https://opensky-network.org/api';
 /** Explicit allow-list. Without it this endpoint would be an open proxy. */
 const ALLOWED_ENDPOINTS = new Set(['routes', 'states/all']);
 
-const CACHE_SECONDS = 30;
-const TIMEOUT_MS = 10_000;
+// Route data barely changes (OpenSky's own updateTime for these records is 2020-2022),
+// so cache it hard at the edge: one slow upstream call serves everyone for an hour.
+const CACHE_SECONDS = 3600;
+
+// Generous, because OpenSky is markedly slower from cloud egress IPs than from a laptop.
+// Paired with maxDuration: 30 in vercel.json, or the platform would cut us off first.
+const TIMEOUT_MS = 25_000;
+const RETRIES = 1;
 
 /** Our own mount point, stripped off to leave the upstream endpoint. */
 const MOUNT_RE = /^\/+api\/+opensky\/*/;
@@ -65,35 +71,53 @@ export default async function handler(req, res) {
   }
 
   const url = `${UPSTREAM}/${endpoint}${search ? `?${search}` : ''}`;
+  const startedAt = Date.now();
+  let lastError = null;
 
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  for (let attempt = 0; attempt <= RETRIES; attempt++) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+    try {
+      const upstream = await fetch(url, {
+        // A descriptive UA is required by OpenSky's terms and makes throttling less likely
+        headers: { Accept: 'application/json', 'User-Agent': 'track-a-flight/1.0 (+github.com/netshdev/track-a-flight)' },
+        signal: ctrl.signal,
+      });
 
-  try {
-    const upstream = await fetch(url, {
-      headers: { Accept: 'application/json' },
-      signal: ctrl.signal,
-    });
+      if (upstream.status === 404) {
+        // Meaningful to the client: OpenSky has no route on file for this callsign
+        return res.status(404).json({ error: 'No route on file for that callsign' });
+      }
+      if (!upstream.ok) {
+        lastError = { kind: 'status', status: upstream.status };
+        continue;
+      }
 
-    if (!upstream.ok) {
-      // 404 is meaningful to the client (no route on file); everything else is our problem
-      const status = upstream.status === 404 ? 404 : 502;
-      return res.status(status).json({ error: `OpenSky returned ${upstream.status}` });
+      const body = await upstream.text();
+      res.setHeader('Content-Type', 'application/json');
+      res.setHeader(
+        'Cache-Control',
+        `public, s-maxage=${CACHE_SECONDS}, stale-while-revalidate=${CACHE_SECONDS * 2}`,
+      );
+      return res.status(200).send(body);
+    } catch (err) {
+      // Distinguishes "upstream is slow" (AbortError) from "upstream refused us"
+      // (ECONNREFUSED / ENOTFOUND / EAI_AGAIN) — a very different problem to fix.
+      lastError = {
+        kind: err.name === 'AbortError' ? 'timeout' : 'network',
+        name: err.name,
+        code: err.cause?.code ?? err.code ?? null,
+        message: err.message,
+      };
+    } finally {
+      clearTimeout(timer);
     }
-
-    const body = await upstream.text();
-    res.setHeader('Content-Type', 'application/json');
-    res.setHeader(
-      'Cache-Control',
-      `public, s-maxage=${CACHE_SECONDS}, stale-while-revalidate=${CACHE_SECONDS * 2}`,
-    );
-    return res.status(200).send(body);
-  } catch (err) {
-    const timedOut = err.name === 'AbortError';
-    return res
-      .status(timedOut ? 504 : 502)
-      .json({ error: timedOut ? 'OpenSky request timed out' : 'OpenSky request failed' });
-  } finally {
-    clearTimeout(timer);
   }
+
+  return res.status(lastError?.kind === 'timeout' ? 504 : 502).json({
+    error: 'OpenSky unreachable from the server',
+    detail: lastError,
+    elapsedMs: Date.now() - startedAt,
+    attempts: RETRIES + 1,
+  });
 }
