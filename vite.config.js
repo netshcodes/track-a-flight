@@ -1,21 +1,18 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// Shared by `vite` and `vite preview` — without the preview entry the built app has no
-// /osm-tiles route and the map renders with no tiles at all.
+// Stands in for the /api/opensky serverless function (api/opensky/[...path].js) so `vite`
+// and `vite preview` hit the exact same path the deployed app does. Tiles are not proxied
+// at all any more — the browser fetches them straight from the tile server.
+//
+// Shared by `server` and `preview`: without the preview entry, the built app has no
+// /api/opensky route and every flight lookup 404s.
 const proxy = {
-  '/opensky': {
+  '/api/opensky': {
     target: 'https://opensky-network.org/api',
     changeOrigin: true,
-    rewrite: path => path.replace(/^\/opensky/, ''),
+    rewrite: path => path.replace(/^\/api\/opensky/, ''),
     secure: true,
-  },
-  // Proxy OSM tiles through localhost
-  '/osm-tiles': {
-    target: 'https://tile.openstreetmap.org',
-    changeOrigin: true,
-    rewrite: path => path.replace(/^\/osm-tiles/, ''),
-    secure: false,
   },
 };
 

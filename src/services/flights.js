@@ -9,7 +9,9 @@ async function fetchRoute(callsign, timeoutMs = ROUTE_TIMEOUT_MS) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetch(`/opensky/routes?callsign=${callsign}`, { signal: ctrl.signal });
+    // /api/opensky is our own serverless relay — OpenSky's CORS policy blocks the
+    // browser from calling it directly. Same path in dev (Vite proxies it) and in prod.
+    const res = await fetch(`/api/opensky/routes?callsign=${callsign}`, { signal: ctrl.signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (data?.route?.length >= 2) return data;
