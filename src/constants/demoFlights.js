@@ -1,5 +1,5 @@
 /**
- * Offline fallback data. Used only when the live OpenSky lookup fails, so the app can
+ * Offline fallback data. Used only when the live provider lookup fails, so the app can
  * still demonstrate a route instead of showing nothing.
  */
 export const FLIGHTS = {

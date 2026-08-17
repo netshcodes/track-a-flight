@@ -1,4 +1,4 @@
-/** IATA (2-char, public-facing) → ICAO (3-char, used by OpenSky callsigns). */
+/** IATA (2-char, public-facing) → ICAO (3-char, used in ATC callsigns). */
 export const IATA_TO_ICAO_AIRLINE = {
   AA:'AAL', UA:'UAL', DL:'DAL', WN:'SWA', B6:'JBU', AS:'ASA',
   NK:'NKS', F9:'FFT', G4:'GJS', SY:'SCX', VX:'VRD', HA:'HAL',

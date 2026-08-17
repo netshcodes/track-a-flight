@@ -139,7 +139,7 @@ function DetailsPanel({ flight: f, onBack }) {
       {f._live && (
         <div className="panel-row mx-5 mb-4 bg-blue border-3 border-ink shadow-neo-sm px-3 py-2 flex gap-2 items-center">
           <span className="w-2 h-2 bg-green rounded-full pulse-dot flex-shrink-0" />
-          <span className="text-xs font-bold text-white">Live data via OpenSky Network</span>
+          <span className="text-xs font-bold text-white">Live data via AeroDataBox</span>
         </div>
       )}
     </aside>

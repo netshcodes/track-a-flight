@@ -5,8 +5,8 @@ const ICAO_CODE_RE = /^([A-Z]{3})(\d{1,4}[A-Z]?)$/;
 const IATA_CODE_RE = /^([A-Z]{2})(\d{1,4}[A-Z]?)$/;
 
 /**
- * Split a user-typed flight number into its airline prefix, number, and the ICAO
- * callsign OpenSky expects. Accepts "UAL2202" and "AA 257" alike; null if unparseable.
+ * Split a user-typed flight number into its airline prefix, number, and ICAO callsign
+ * form. Accepts "UAL2202" and "AA 257" alike; null if unparseable.
  */
 export function parseFlightCode(raw) {
   const s = raw.toUpperCase().replace(/\s+/g, '');

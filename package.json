@@ -1,10 +1,14 @@
 {
-  "name": "test-tracker",
+  "name": "track-a-flight",
   "version": "1.0.0",
+  "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "dev": "vite",
-    "dev:api": "vercel dev",
+    "dev:api": "npx -y vercel dev",
     "build": "vite build",
     "preview": "vite preview",
     "airports": "node scripts/fetch-airports.mjs"
