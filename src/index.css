@@ -1,0 +1,98 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * { box-sizing: border-box; }
+  html, body, #root { width: 100%; height: 100%; overflow: hidden; }
+  body { font-family: 'Inter', sans-serif; background: #FFFEF0; color: #0A0A0A; }
+}
+
+/* Map viewport. The wrapper is a stacking context (isolate) so Leaflet's own panes
+   (z-index 400) and controls (1000) stay under the navbar / sheet / details panel.
+   Mobile: sit between the navbar and the details sheet. Desktop: full height, offset
+   on the right for the details panel. */
+.map-tracked { top: 60px; bottom: 40vh; }
+
+@media (min-width: 768px) {
+  .map-tracked { top: 0; bottom: 0; right: clamp(280px, 30vw, 400px); }
+}
+
+/* Schedule strip — pinned inside the map viewport, so on mobile it has to clear the
+   details sheet (which owns the bottom 40vh). Kept in sync with .map-tracked above. */
+.schedule-strip { bottom: calc(40vh + 0.75rem); }
+
+@media (min-width: 768px) {
+  .schedule-strip { bottom: 1rem; }
+}
+
+@layer components {
+  .neo-card {
+    @apply bg-white border-3 border-ink shadow-neo rounded-none;
+  }
+  .neo-btn {
+    @apply bg-blue text-white font-bold border-3 border-ink shadow-neo
+           px-5 py-2.5 cursor-pointer transition-all duration-100 select-none
+           hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-neo-hover
+           active:translate-x-[4px] active:translate-y-[4px] active:shadow-none;
+  }
+  .neo-btn-yellow {
+    @apply neo-btn bg-yellow text-ink;
+  }
+  .neo-input {
+    @apply bg-white border-3 border-ink shadow-neo-sm
+           px-4 py-3 font-semibold text-ink placeholder:text-ink/30
+           outline-none focus:shadow-neo focus:-translate-x-[1px] focus:-translate-y-[1px]
+           transition-all duration-100;
+  }
+  .neo-badge {
+    @apply inline-flex items-center gap-1.5 border-3 border-ink
+           font-bold text-xs tracking-wide px-2.5 py-1 shadow-neo-sm;
+  }
+  .neo-divider {
+    @apply border-b-3 border-ink my-4;
+  }
+}
+
+/* ── Plane marker ── */
+.plane-marker {
+  font-size: 20px;
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(0 0 8px rgba(255,229,0,0.9)) drop-shadow(1px 1px 0 #000);
+}
+
+/* ── Leaflet — fix tile rendering ── */
+/* plus-lighter blends tiles to white against our cream background; use normal */
+.leaflet-container img.leaflet-tile {
+  mix-blend-mode: normal !important;
+}
+/* Prevent Tailwind's max-width:100% from breaking tile sizing */
+.leaflet-container img {
+  max-width: none !important;
+  max-height: none !important;
+  box-sizing: content-box !important;
+}
+
+/* ── Scrollbar ── */
+.neo-scroll { scrollbar-width: thin; scrollbar-color: #0A0A0A #e0e0d0; }
+.neo-scroll::-webkit-scrollbar { width: 6px; }
+.neo-scroll::-webkit-scrollbar-thumb { background: #0A0A0A; }
+
+/* ── Mobile sheet drag ── */
+.sheet-up   { transform: translateY(0) !important; }
+.sheet-down { transform: translateY(100%) !important; }
+
+/* ── Animations ── */
+@keyframes spin { to { transform: rotate(360deg); } }
+.spin { animation: spin 0.7s linear infinite; }
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.4; }
+}
+.pulse-dot { animation: pulse-dot 1.5s ease-in-out infinite; }
+
+/* ── Progress ── */
+#progress-fill { transition: width 1.2s cubic-bezier(0.22, 1, 0.36, 1); }
+#progress-dot  { transition: left  1.2s cubic-bezier(0.22, 1, 0.36, 1); }

@@ -1,0 +1,160 @@
+/**
+ * The whole search → schedule → tracked state machine, kept out of App so that App is
+ * pure composition. Owns the flight data, the mode, and the imperative map calls that
+ * have to be sequenced against React's renders.
+ */
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { animateToSearch, animateToTracked } from '../animation/transitions.js';
+import { prefetchGsap } from '../animation/gsapLoader.js';
+import { FLIGHTS } from '../constants/index.js';
+import {
+  clearMap, drawFlight, initMap, invalidateMapSize, prefetchMap,
+} from '../map/mapController.js';
+import { lookupFlight } from '../services/flights.js';
+import {
+  applyInstance, buildScheduleInstances, normalizeFlight, pickDefaultInstance,
+} from '../util/index.js';
+
+export const MODE = { SEARCH: 'search', TRACKED: 'tracked' };
+
+export function useFlightTracker() {
+  const [mode, setMode]                 = useState(MODE.SEARCH);
+  const [flight, setFlight]             = useState(null);
+  const [loading, setLoading]           = useState(false);
+  const [error, setError]               = useState(null);
+  const [scheduleData, setScheduleData] = useState(null); // { baseFlight, instances }
+  const [selectedDayOffset, setSelectedDayOffset] = useState(null); // which pill is active
+
+  const mapContainerRef = useRef(null);
+  const searchingRef    = useRef(false);
+  const prevModeRef     = useRef(MODE.SEARCH);
+  const flightRef       = useRef(null);
+  const lastQueryRef    = useRef('');
+
+  // Leaflet is only built when the user actually reaches the map (the chunk is prefetched
+  // at search time, so it is already warm). initMap handles StrictMode's double-invoke via
+  // its container identity check, so there is nothing to clean up here.
+  useLayoutEffect(() => {
+    const prev = prevModeRef.current;
+    if (mode === prev) return;
+    prevModeRef.current = mode;
+    if (mode !== MODE.TRACKED || prev !== MODE.SEARCH) return;
+
+    const container = mapContainerRef.current;
+    const f = flightRef.current;
+    if (container) {
+      initMap(container).then(() => {
+        invalidateMapSize();
+        // Not animated: the overlay is still covering the map at this point
+        drawFlight(f, { animate: false });
+      }).catch(e => console.error('initMap:', e));
+    }
+    // Animate the overlay away; re-measure once layout has settled
+    animateToTracked(() => setTimeout(invalidateMapSize, 50));
+  }, [mode]);
+
+  const showFlight = useCallback((next) => {
+    flightRef.current = next;
+    setFlight(next);
+  }, []);
+
+  const trackFlight = useCallback(async (raw, alreadyTracking = false) => {
+    if (searchingRef.current || !raw?.trim()) return;
+    const query = raw.trim();
+
+    searchingRef.current = true;
+    lastQueryRef.current = query;
+    setLoading(true);
+    setError(null);
+
+    // The user just committed to a flight: warm the map + animation chunks while the
+    // route request is in flight, so neither is on the critical path later.
+    prefetchMap();
+    prefetchGsap();
+
+    let flightData = null;
+    let apiError   = null;
+    try {
+      flightData = await lookupFlight(query);
+    } catch (err) {
+      apiError = err?.message ?? 'Unknown error';
+    }
+
+    if (!flightData) {
+      const key  = normalizeFlight(query);
+      const demo = key ? FLIGHTS[key] : null;
+
+      if (!demo) {
+        setError(apiError
+          ? `Could not track "${query.toUpperCase()}": ${apiError}`
+          : `Flight "${query.toUpperCase()}" wasn't found. It may not be airborne right now.`);
+        setLoading(false);
+        searchingRef.current = false;
+        return;
+      }
+
+      flightData = demo;
+      setError(apiError
+        ? `Live data unavailable: ${apiError}\n\nShowing demo data for ${demo.flightNumber}.`
+        : `Couldn't load live data. Showing demo data for ${demo.flightNumber}.`);
+    }
+
+    setLoading(false);
+
+    if (alreadyTracking) {
+      // Refreshing from the navbar — skip the schedule UI and update the map directly
+      showFlight(flightData);
+      try { drawFlight(flightData); } catch (e) { console.error(e); }
+      searchingRef.current = false;
+      return;
+    }
+
+    // Straight to the map — no picker screen. The strip along the bottom of the map is
+    // where the user switches between yesterday / today / tomorrow.
+    const instances = buildScheduleInstances(flightData);
+    const opening   = pickDefaultInstance(instances);
+    setScheduleData({ baseFlight: flightData, instances });
+    setSelectedDayOffset(opening.dayOffset);
+    showFlight(applyInstance(flightData, opening));
+    setMode(MODE.TRACKED);
+
+    searchingRef.current = false;
+  }, [showFlight]);
+
+  /** From the ScheduleStrip — already tracked, so just redraw. */
+  const selectFromStrip = useCallback((instance) => {
+    const base = scheduleData?.baseFlight ?? flightRef.current;
+    if (!base) return;
+    const next = applyInstance(base, instance);
+    setSelectedDayOffset(instance.dayOffset);
+    showFlight(next);
+    try { drawFlight(next); } catch (e) { console.error(e); }
+  }, [scheduleData, showFlight]);
+
+  const goBack = useCallback(() => {
+    clearMap();
+    // Animate while the elements still exist, then unmount them by changing mode
+    animateToSearch(() => {
+      setScheduleData(null);
+      setSelectedDayOffset(null);
+      setMode(MODE.SEARCH);
+      setFlight(null);
+      flightRef.current = null;
+    });
+  }, []);
+
+  const retry = useCallback(() => {
+    setError(null);
+    if (lastQueryRef.current) trackFlight(lastQueryRef.current);
+  }, [trackFlight]);
+
+  // Stable identities so the memoized components can actually skip re-renders
+  const refreshFlight = useCallback(v => trackFlight(v, true), [trackFlight]);
+  const dismissError  = useCallback(() => setError(null), []);
+
+  return {
+    mode, flight, loading, error, scheduleData, selectedDayOffset, mapContainerRef,
+    trackFlight, selectFromStrip,
+    goBack, retry, refreshFlight, dismissError,
+  };
+}
