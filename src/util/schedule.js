@@ -1,19 +1,26 @@
 import { FLIGHT_STATUS } from '../constants/index.js';
 import { fmtDate, fmtTime, parseDurationMin } from './format.js';
 
-/** Departure time assumed for every generated instance, in UTC. */
-const DEP_HOUR = 9;
-const DEP_MIN = 0;
+/**
+ * Fallback departure time, used only when the provider gave us none (demo data). Live
+ * lookups carry the real scheduled time in flight._depUtc, which is what makes the
+ * yesterday/today/tomorrow rows honest instead of every flight leaving at 09:00.
+ */
+const FALLBACK_DEP = { hour: 9, minute: 0 };
 
 const DAY_LABELS = { '-1': 'Yesterday', 0: 'Today', 1: 'Tomorrow' };
 
 /**
  * Yesterday / today / tomorrow instances of a flight, each with its own status and
- * progress. Departure is assumed at 09:00 UTC, so only one instance is ever EN ROUTE
- * and only within its block time.
+ * progress, anchored on the flight's real scheduled departure time.
+ *
+ * This assumes the flight operates daily at the same time — true of most scheduled
+ * services, but the neighbouring days are an extrapolation, not fetched data. Only the
+ * instance whose block time contains "now" is ever EN ROUTE.
  */
 export function buildScheduleInstances(flight) {
   const durMin = parseDurationMin(flight.duration);
+  const dep    = flight._depUtc ?? FALLBACK_DEP;
   const now    = new Date();
   const nowMs  = now.getTime();
   const year   = now.getUTCFullYear();
@@ -21,7 +28,7 @@ export function buildScheduleInstances(flight) {
   const date   = now.getUTCDate();
 
   return [-1, 0, 1].map(dayOffset => {
-    const depDate = new Date(Date.UTC(year, month, date + dayOffset, DEP_HOUR, DEP_MIN, 0, 0));
+    const depDate = new Date(Date.UTC(year, month, date + dayOffset, dep.hour, dep.minute, 0, 0));
     const depMs   = depDate.getTime();
     const arrMs   = depMs + durMin * 60000;
 
@@ -59,6 +66,10 @@ export function pickDefaultInstance(instances) {
 
 /** Project a schedule instance's timing and status onto the base flight record. */
 export function applyInstance(baseFlight, instance) {
+  // Today's row on a live lookup describes the very flight the provider reported, so its
+  // real status and times win over the extrapolated ones.
+  if (instance.dayOffset === 0 && baseFlight._live) return { ...baseFlight };
+
   return {
     ...baseFlight,
     progress:  instance.progress,

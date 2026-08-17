@@ -3,3 +3,9 @@ dist/
 *.local
 .DS_Store
 .vite/
+.vercel/
+
+# Secrets — never commit. .env.example is the documented template.
+.env
+.env.*
+!.env.example

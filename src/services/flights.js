@@ -1,74 +1,163 @@
-/** Live flight lookup via the OpenSky Network (proxied at /opensky). */
-import { AIRLINE_NAMES, FLIGHT_STATUS } from '../constants/index.js';
-import { gcDuration, makeUnknownAirport, parseFlightCode } from '../util/index.js';
+/**
+ * Live flight lookup via AeroDataBox, relayed through /api/flight/:number so the
+ * RapidAPI key stays server-side.
+ *
+ * Everything this returns is real except where noted — contrast the previous version,
+ * which hardcoded progress, altitude, speed and heading.
+ */
+import { FLIGHT_STATUS } from '../constants/index.js';
+import {
+  fmtTime, gcDuration, makeUnknownAirport, parseFlightCode,
+} from '../util/index.js';
 import { getAirport } from './airports.js';
 
-const ROUTE_TIMEOUT_MS = 10000;
+const TIMEOUT_MS = 20_000;
 
-async function fetchRoute(callsign, timeoutMs = ROUTE_TIMEOUT_MS) {
+/** AeroDataBox status → the app's status vocabulary. */
+const STATUS_MAP = {
+  Expected:  FLIGHT_STATUS.SCHEDULED,
+  CheckIn:   FLIGHT_STATUS.SCHEDULED,
+  Boarding:  FLIGHT_STATUS.SCHEDULED,
+  GateClosed: FLIGHT_STATUS.SCHEDULED,
+  Departed:  FLIGHT_STATUS.EN_ROUTE,
+  EnRoute:   FLIGHT_STATUS.EN_ROUTE,
+  Approaching: FLIGHT_STATUS.EN_ROUTE,
+  Arrived:   FLIGHT_STATUS.LANDED,
+  Landed:    FLIGHT_STATUS.LANDED,
+  Delayed:   FLIGHT_STATUS.DELAYED,
+  Canceled:  FLIGHT_STATUS.DELAYED,
+  Cancelled: FLIGHT_STATUS.DELAYED,
+  Diverted:  FLIGHT_STATUS.DELAYED,
+  Unknown:   FLIGHT_STATUS.SCHEDULED,
+};
+
+/** AeroDataBox timestamps look like "2026-08-17 10:35Z" — not quite ISO 8601. */
+function parseUtc(stamp) {
+  if (!stamp) return null;
+  const iso = String(stamp).trim().replace(' ', 'T');
+  const d = new Date(/Z$|[+-]\d{2}:?\d{2}$/.test(iso) ? iso : `${iso}Z`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function pickTime(slot) {
+  return parseUtc(slot?.revisedTime?.utc) ?? parseUtc(slot?.scheduledTime?.utc);
+}
+
+/**
+ * Choose which of the returned flights to show: the one currently airborne, else the
+ * next upcoming, else the most recent. AeroDataBox returns several when a number is
+ * operated on multiple days or by codeshare partners.
+ */
+function pickFlight(flights, nowMs) {
+  const operated = flights.filter(f => f?.codeshareStatus !== 'IsCodeshared');
+  const list = operated.length ? operated : flights;
+
+  const airborne = list.find(f => {
+    const dep = pickTime(f.departure);
+    const arr = pickTime(f.arrival);
+    return dep && arr && dep.getTime() <= nowMs && nowMs < arr.getTime();
+  });
+  if (airborne) return airborne;
+
+  const upcoming = list
+    .filter(f => (pickTime(f.departure)?.getTime() ?? 0) > nowMs)
+    .sort((a, b) => pickTime(a.departure) - pickTime(b.departure))[0];
+  return upcoming ?? list[list.length - 1];
+}
+
+/** Endpoint coordinates: prefer what the API gave us, fall back to the local airport DB. */
+async function toEndpoint(slot) {
+  const a = slot?.airport ?? {};
+  const code = a.iata || a.icao || '—';
+  const lat = a.location?.lat;
+  const lon = a.location?.lon ?? a.location?.lng;
+
+  if (typeof lat === 'number' && typeof lon === 'number') {
+    return { code, city: a.municipalityName || a.shortName || a.name || code, lat, lng: lon };
+  }
+
+  const known = (await getAirport(a.icao || a.iata)) ?? makeUnknownAirport(code);
+  return { code, city: a.municipalityName || known.city || code, lat: known.lat, lng: known.lng };
+}
+
+/** Fraction of the flight elapsed, from the real timetable. */
+function computeProgress(dep, arr, nowMs) {
+  if (!dep || !arr) return 0;
+  const from = dep.getTime();
+  const to = arr.getTime();
+  if (to <= from) return 0;
+  return Math.min(1, Math.max(0, (nowMs - from) / (to - from)));
+}
+
+export async function lookupFlight(rawInput) {
+  const parsed = parseFlightCode(rawInput);
+  if (!parsed) throw new Error(`Cannot parse flight code: ${rawInput}`);
+
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+
+  let payload;
   try {
-    // /api/opensky is our own serverless relay — OpenSky's CORS policy blocks the
-    // browser from calling it directly. Same path in dev (Vite proxies it) and in prod.
-    const res = await fetch(`/api/opensky/routes?callsign=${callsign}`, { signal: ctrl.signal });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    if (data?.route?.length >= 2) return data;
-    throw new Error('No route data in response');
+    const res = await fetch(`/api/flight/${parsed.prefix}${parsed.number}`, { signal: ctrl.signal });
+    if (!res.ok) {
+      // The relay reports its own failures as JSON; surface that text, it is user-facing
+      const detail = await res.json().catch(() => null);
+      throw new Error(detail?.error ?? `HTTP ${res.status}`);
+    }
+    payload = await res.json();
   } catch (err) {
     if (err.name === 'AbortError') throw new Error('Request timed out');
     throw err;
   } finally {
     clearTimeout(timer);
   }
-}
 
-function toEndpoint(airport, fallbackCode) {
-  return {
-    code: airport.iata || fallbackCode,
-    city: airport.city || fallbackCode,
-    lat:  airport.lat,
-    lng:  airport.lng,
-  };
-}
+  const flights = Array.isArray(payload) ? payload : [payload];
+  if (!flights.length || !flights[0]) throw new Error('No flight found with that number');
 
-/**
- * Resolve a user-typed flight number into a full flight record.
- * Throws if the code is unparseable or the route cannot be fetched.
- */
-export async function lookupFlight(rawInput) {
-  const parsed = parseFlightCode(rawInput);
-  if (!parsed) throw new Error(`Cannot parse flight code: ${rawInput}`);
+  const nowMs = Date.now();
+  const f = pickFlight(flights, nowMs);
 
-  const route = await fetchRoute(parsed.callsign);
-  const depICAO = route.route[0];
-  const arrICAO = route.route.at(-1);
+  const dep = pickTime(f.departure);
+  const arr = pickTime(f.arrival);
+  const [origin, destination] = await Promise.all([
+    toEndpoint(f.departure),
+    toEndpoint(f.arrival),
+  ]);
 
-  // Both airport lookups run in parallel and share a shard request when they collide
-  const [dep, arr] = await Promise.all([getAirport(depICAO), getAirport(arrICAO)]);
-  const depAirport = dep ?? makeUnknownAirport(depICAO);
-  const arrAirport = arr ?? makeUnknownAirport(arrICAO);
+  const durationMin = dep && arr ? Math.round((arr - dep) / 60000) : null;
+  const live = f.location ?? null;
 
   return {
-    airline:      AIRLINE_NAMES[parsed.prefix] ?? `${parsed.prefix} Airlines`,
-    flightNumber: `${parsed.prefix} ${parsed.number}`,
-    status:       FLIGHT_STATUS.EN_ROUTE,
-    origin:       toEndpoint(depAirport, depICAO),
-    destination:  toEndpoint(arrAirport, arrICAO),
-    livePosition: null,
-    departure: '--:--',
-    arrival:   '--:--',
-    duration:  gcDuration(depAirport, arrAirport),
-    progress:  0.5,
-    altitude:  35000,
-    speed:     470,
-    heading:   '---',
-    aircraft:  'Commercial Aircraft',
-    gate:      { dep: '—', arr: '—' },
-    terminal:  { dep: '—', arr: '—' },
-    baggage:   '—',
-    weather:   { temp: '—', desc: '—', emoji: '—' },
+    airline:      f.airline?.name ?? `${parsed.prefix} Airlines`,
+    flightNumber: f.number ?? `${parsed.prefix} ${parsed.number}`,
+    status:       STATUS_MAP[f.status] ?? FLIGHT_STATUS.SCHEDULED,
+    origin,
+    destination,
+
+    departure: dep ? fmtTime(dep) : '--:--',
+    arrival:   arr ? fmtTime(arr) : '--:--',
+    duration:  durationMin
+      ? `${Math.floor(durationMin / 60)}h ${durationMin % 60}m`
+      : gcDuration(origin, destination),
+    progress:  computeProgress(dep, arr, nowMs),
+
+    // Live telemetry only on plans that include it; '—' rather than a plausible fake
+    livePosition: live ? { lat: live.lat, lng: live.lon ?? live.lng } : null,
+    altitude: live?.altitude?.feet ?? live?.pressureAltitude?.feet ?? '—',
+    speed:    live?.groundSpeed?.kt ?? live?.speed?.kt ?? '—',
+    heading:  live?.trueTrack?.deg != null ? `${Math.round(live.trueTrack.deg)}°` : '—',
+
+    aircraft: f.aircraft?.model
+      ? `${f.aircraft.model}${f.aircraft.reg ? ` (${f.aircraft.reg})` : ''}`
+      : 'Unknown aircraft',
+    gate:     { dep: f.departure?.gate ?? '—',    arr: f.arrival?.gate ?? '—' },
+    terminal: { dep: f.departure?.terminal ?? '—', arr: f.arrival?.terminal ?? '—' },
+    baggage:  f.arrival?.baggageBelt ?? '—',
+    weather:  { temp: '—', desc: '—', emoji: '—' },
+
     _live: true,
+    /** Real scheduled departure, so the day strip stops inventing 09:00 UTC. */
+    _depUtc: dep ? { hour: dep.getUTCHours(), minute: dep.getUTCMinutes() } : null,
   };
 }
