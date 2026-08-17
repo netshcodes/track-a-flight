@@ -1,0 +1,76 @@
+/**
+ * Offline fallback data. Used only when the live OpenSky lookup fails, so the app can
+ * still demonstrate a route instead of showing nothing.
+ */
+export const FLIGHTS = {
+  AA257: {
+    airline: 'American Airlines',
+    flightNumber: 'AA 257',
+    status: 'ON TIME',
+    origin:      { code: 'JFK', city: 'New York',     lat: 40.6413,  lng: -73.7781  },
+    destination: { code: 'LAX', city: 'Los Angeles',  lat: 33.9425,  lng: -118.4081 },
+    departure: '08:15', arrival: '13:45', duration: '5h 30m',
+    progress: 0.62,
+    altitude: 37000, speed: 520, heading: '278° W',
+    aircraft: 'Boeing 737-800',
+    gate:     { dep: 'B22',  arr: '45A' },
+    terminal: { dep: '8',   arr: 'Tom Bradley' },
+    baggage:  'Carousel 4',
+    weather:  { temp: 72,  desc: 'Partly Cloudy', emoji: '🌤' },
+  },
+  UA89: {
+    airline: 'United Airlines',
+    flightNumber: 'UA 89',
+    status: 'ON TIME',
+    origin:      { code: 'SFO', city: 'San Francisco', lat: 37.6213,  lng: -122.3790 },
+    destination: { code: 'LHR', city: 'London',         lat: 51.4775,  lng: -0.4614  },
+    departure: '14:30', arrival: '09:15+1', duration: '10h 45m',
+    progress: 0.35,
+    altitude: 39000, speed: 545, heading: '42° NE',
+    aircraft: 'Boeing 777-300ER',
+    gate:     { dep: 'G12', arr: '3' },
+    terminal: { dep: 'International', arr: 'T2' },
+    baggage:  'Belt 8',
+    weather:  { temp: 58, desc: 'Overcast', emoji: '☁️' },
+  },
+  DL402: {
+    airline: 'Delta Air Lines',
+    flightNumber: 'DL 402',
+    status: 'DELAYED',
+    origin:      { code: 'ATL', city: 'Atlanta', lat: 33.6407, lng: -84.4277 },
+    destination: { code: 'CDG', city: 'Paris',   lat: 49.0097, lng:   2.5479 },
+    departure: '16:45', arrival: '08:30+1', duration: '9h 45m',
+    progress: 0.15,
+    altitude: 36000, speed: 510, heading: '58° NE',
+    aircraft: 'Airbus A350-900',
+    gate:     { dep: 'E34', arr: '2E' },
+    terminal: { dep: 'E',  arr: 'T2E' },
+    baggage:  'Hall 6',
+    weather:  { temp: 64, desc: 'Light Rain', emoji: '🌧' },
+  },
+  BA112: {
+    airline: 'British Airways',
+    flightNumber: 'BA 112',
+    status: 'ON TIME',
+    origin:      { code: 'LHR', city: 'London',   lat: 51.4775, lng: -0.4614  },
+    destination: { code: 'JFK', city: 'New York', lat: 40.6413, lng: -73.7781 },
+    departure: '11:00', arrival: '13:55', duration: '7h 55m',
+    progress: 0.78,
+    altitude: 38000, speed: 530, heading: '258° W',
+    aircraft: 'Boeing 777-200',
+    gate:     { dep: 'B36', arr: '7' },
+    terminal: { dep: 'T5', arr: 'T7' },
+    baggage:  'Carousel 12',
+    weather:  { temp: 75, desc: 'Sunny', emoji: '☀️' },
+  },
+};
+
+/** Search-overlay suggestion chips, derived from the demo set. */
+export const SUGGESTIONS = Object.entries(FLIGHTS).map(([key, f]) => ({
+  key,
+  code: f.flightNumber,
+  from: `${f.origin.city} ${f.origin.code}`,
+  to:   `${f.destination.city} ${f.destination.code}`,
+  time: `${f.departure} → ${f.arrival}`,
+  status: f.status,
+}));
