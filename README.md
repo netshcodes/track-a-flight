@@ -8,6 +8,7 @@ A fast, mobile-first flight tracker. Type a flight number, get the route drawn o
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-3-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
 [![Deploy](https://img.shields.io/badge/deploy-Vercel-000000?logo=vercel&logoColor=white)](https://vercel.com)
 [![Node](https://img.shields.io/badge/node-%E2%89%A518-5FA04E?logo=node.js&logoColor=white)](https://nodejs.org)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 > **Live:** [track-a-flight.vercel.app](https://track-a-flight.vercel.app)
 
@@ -285,5 +286,4 @@ pure function in `src/util/`, and allows exactly one component per file.
 
 ## License
 
-No licence has been applied yet, so default copyright applies and the code is not open for reuse.
-Add a `LICENSE` file to change that — MIT is the usual choice for a project like this.
+Released under the MIT License — see [LICENSE](LICENSE).

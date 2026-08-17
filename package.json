@@ -2,6 +2,12 @@
   "name": "track-a-flight",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
+  "author": "Nitish Kafle",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/netshdev/track-a-flight.git"
+  },
   "type": "module",
   "engines": {
     "node": ">=18"
