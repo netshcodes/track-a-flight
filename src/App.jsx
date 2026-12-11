@@ -48,7 +48,7 @@ export default function App() {
         />
       )}
 
-      {fleet && <FleetBar onBack={closeFleet} />}
+      {fleet && <FleetBar onBack={closeFleet} demo={source === 'demo'} />}
 
       {tracked && <LiveMapBadge />}
 
