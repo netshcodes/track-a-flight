@@ -1,19 +1,34 @@
 /** Display formatting. Pure. */
 
 // Intl formatters are expensive to construct, and toLocaleTimeString/toLocaleDateString
-// build a throwaway one on every call — so each is built once, lazily, and reused.
-let timeFmt = null;
+// build a throwaway one on every call — so each is built once per time zone, lazily, and reused.
+const timeFmts = new Map();
 let dateFmt = null;
 
-/** UTC clock time, e.g. "09:00 AM". */
-export function fmtTime(date) {
-  timeFmt ??= new Intl.DateTimeFormat('en-US', {
-    hour: '2-digit', minute: '2-digit', timeZone: 'UTC', hour12: true,
-  });
-  return timeFmt.format(date);
+function timeFormatter(timeZone, withZone) {
+  const key = `${timeZone}|${withZone}`;
+  let fmt = timeFmts.get(key);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat('en-US', {
+      hour: '2-digit', minute: '2-digit', hour12: true, timeZone,
+      ...(withZone ? { timeZoneName: 'short' } : {}),
+    });
+    timeFmts.set(key, fmt);
+  }
+  return fmt;
 }
 
-/** UTC calendar date, e.g. "Aug 16". */
+/** Clock time in `timeZone` (UTC by default), e.g. "09:00 AM". */
+export function fmtTime(date, timeZone = 'UTC') {
+  return timeFormatter(timeZone, false).format(date);
+}
+
+/** Clock time with the zone's short name, e.g. "09:59 AM MST". */
+export function fmtTimeWithZone(date, timeZone = 'UTC') {
+  return timeFormatter(timeZone, true).format(date);
+}
+
+/** Calendar date in UTC, e.g. "Aug 16". */
 export function fmtDate(date) {
   dateFmt ??= new Intl.DateTimeFormat('en-US', {
     month: 'short', day: 'numeric', timeZone: 'UTC',

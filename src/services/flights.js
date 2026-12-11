@@ -7,7 +7,7 @@
  */
 import { FLIGHT_STATUS } from '../constants/index.js';
 import {
-  fmtTime, gcDuration, makeUnknownAirport, parseFlightCode,
+  fmtTimeWithZone, gcDuration, makeUnknownAirport, parseFlightCode,
 } from '../util/index.js';
 import { getAirport } from './airports.js';
 
@@ -71,13 +71,14 @@ async function toEndpoint(slot) {
   const code = a.iata || a.icao || '—';
   const lat = a.location?.lat;
   const lon = a.location?.lon ?? a.location?.lng;
+  const tz = a.timeZone || 'UTC';
 
   if (typeof lat === 'number' && typeof lon === 'number') {
-    return { code, city: a.municipalityName || a.shortName || a.name || code, lat, lng: lon };
+    return { code, city: a.municipalityName || a.shortName || a.name || code, tz, lat, lng: lon };
   }
 
   const known = (await getAirport(a.icao || a.iata)) ?? makeUnknownAirport(code);
-  return { code, city: a.municipalityName || known.city || code, lat: known.lat, lng: known.lng };
+  return { code, city: a.municipalityName || known.city || code, tz, lat: known.lat, lng: known.lng };
 }
 
 /** Fraction of the flight elapsed, from the real timetable. */
@@ -146,8 +147,8 @@ export async function lookupFlight(rawInput) {
     origin,
     destination,
 
-    departure: dep ? fmtTime(dep) : '--:--',
-    arrival:   arr ? fmtTime(arr) : '--:--',
+    departure: dep ? fmtTimeWithZone(dep, origin.tz) : '--:--',
+    arrival:   arr ? fmtTimeWithZone(arr, destination.tz) : '--:--',
     duration:  durationMin
       ? `${Math.floor(durationMin / 60)}h ${durationMin % 60}m`
       : gcDuration(origin, destination),
