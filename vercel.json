@@ -1,6 +1,6 @@
 {
   "rewrites": [
-    { "source": "/((?!api/|@|src/|node_modules/).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|@)[^.]*)", "destination": "/index.html" }
   ],
   "functions": {
     "api/**/*.js": {
