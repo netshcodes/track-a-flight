@@ -4,7 +4,7 @@ import DemoBadge from './DemoBadge.jsx';
  * Header for the fleet map. The map itself has no details panel or sheet here, so this
  * bar is the only chrome: back to search, plus the hint that planes are clickable.
  */
-export default function FleetBar({ onBack, demo }) {
+export default function FleetBar({ onBack, demo, loading, count }) {
   return (
     <nav id="fleet-bar" className="absolute top-0 left-0 right-0 z-30 h-[60px] flex items-center gap-3 px-4
                     bg-cream border-b-3 border-ink shadow-[0_3px_0_#0A0A0A]">
@@ -22,7 +22,7 @@ export default function FleetBar({ onBack, demo }) {
       {demo && <DemoBadge />}
 
       <span className="ml-auto text-[10px] font-bold tracking-wider text-ink/40 hidden sm:block">
-        Tap a plane to inspect
+        {loading ? 'Loading live flights…' : count ? `${count} flights · tap a plane` : 'Tap a plane to inspect'}
       </span>
     </nav>
   );

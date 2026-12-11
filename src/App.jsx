@@ -15,7 +15,7 @@ export default function App() {
   const {
     mode, flight, loading, error, scheduleData, selectedDayOffset, mapContainerRef,
     source, changeSource,
-    fleetTarget, openFleet, viewFleetFlight, dismissFleetFlight,
+    fleetTarget, openFleet, viewFleetFlight, dismissFleetFlight, fleetFlights, fleetLoading,
     trackFlight, selectFromStrip,
     goBack, retry, refreshFlight, dismissError,
   } = useFlightTracker();
@@ -49,7 +49,14 @@ export default function App() {
         />
       )}
 
-      {fleet && <FleetBar onBack={goBack} demo={source === 'demo'} />}
+      {fleet && (
+        <FleetBar
+          onBack={goBack}
+          demo={source === 'demo'}
+          loading={fleetLoading}
+          count={fleetFlights.length}
+        />
+      )}
 
       {tracked && <LiveMapBadge />}
 

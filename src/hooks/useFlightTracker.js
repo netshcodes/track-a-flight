@@ -10,7 +10,7 @@ import { FLIGHTS } from '../constants/index.js';
 import {
   clearMap, drawFleet, drawFlight, initMap, invalidateMapSize, prefetchMap,
 } from '../map/mapController.js';
-import { lookupFlight } from '../services/flights.js';
+import { lookupFleet, lookupFlight } from '../services/flights.js';
 import {
   applyInstance, buildScheduleInstances, flightRouteParam, normalizeFlight,
   parseRoute, pickDefaultInstance, routePath,
@@ -20,6 +20,10 @@ export const MODE = { SEARCH: 'search', FLEET: 'fleet', TRACKED: 'tracked' };
 
 // Every bundled flight, drawn together in the fleet view.
 const FLEET_FLIGHTS = Object.values(FLIGHTS);
+// The airports those flights touch: the live fleet asks each one for its FIDS.
+const FLEET_AIRPORTS = [...new Set(
+  FLEET_FLIGHTS.flatMap(f => [f.origin.code, f.destination.code]),
+)];
 
 export function useFlightTracker() {
   const [mode, setMode]                 = useState(MODE.SEARCH);
@@ -30,12 +34,15 @@ export function useFlightTracker() {
   const [selectedDayOffset, setSelectedDayOffset] = useState(null); // which pill is active
   const [source, setSource] = useState('live'); // 'live' hits the API, 'demo' uses FLIGHTS
   const [fleetTarget, setFleetTarget] = useState(null); // flight shown in the fleet picker
+  const [fleetFlights, setFleetFlights] = useState(FLEET_FLIGHTS); // what the fleet map draws
+  const [fleetLoading, setFleetLoading] = useState(false);
 
   const mapContainerRef = useRef(null);
   const searchingRef    = useRef(false);
   const prevModeRef     = useRef(MODE.SEARCH);
   const flightRef       = useRef(null);
   const lastQueryRef    = useRef('');
+  const fleetFlightsRef = useRef(FLEET_FLIGHTS);
 
   // Actions write history; renders never do. Skipping when the path already matches
   // keeps browser back/forward (which changed the URL itself) from pushing duplicates.
@@ -62,7 +69,7 @@ export function useFlightTracker() {
       initMap(container).then(() => {
         invalidateMapSize();
         // Not animated: the overlay is still covering the map at this point
-        if (mode === MODE.FLEET) drawFleet(FLEET_FLIGHTS, setFleetTarget);
+        if (mode === MODE.FLEET) drawFleet(fleetFlightsRef.current, setFleetTarget);
         else drawFlight(flightRef.current, { animate: false });
       }).catch(e => console.error('initMap:', e));
       // Animate the overlay away; re-measure once layout has settled
@@ -71,8 +78,8 @@ export function useFlightTracker() {
     }
 
     if (mode === MODE.FLEET) {
-      // Back from a tracked flight: redraw the whole fleet
-      drawFleet(FLEET_FLIGHTS, setFleetTarget);
+      // Back from a tracked flight: redraw whatever fleet is current
+      drawFleet(fleetFlightsRef.current, setFleetTarget);
       return;
     }
 
@@ -206,7 +213,37 @@ export function useFlightTracker() {
     });
   }, [navigate]);
 
-  /** Homepage → the map with every bundled flight drawn at once. */
+  /** Fetch real flights for the fleet's airports; falls back to the bundled set. */
+  const loadLiveFleet = useCallback(async () => {
+    setFleetLoading(true);
+    try {
+      const flights = await lookupFleet(FLEET_AIRPORTS);
+      if (prevModeRef.current !== MODE.FLEET) return;
+      const next = flights.length ? flights : FLEET_FLIGHTS;
+      fleetFlightsRef.current = next;
+      setFleetFlights(next);
+      drawFleet(next, setFleetTarget);
+      if (!flights.length) {
+        setError({
+          message: 'No live flights were listed right now. Showing the bundled flights.',
+          demo: true,
+        });
+      }
+    } catch (err) {
+      if (prevModeRef.current !== MODE.FLEET) return;
+      fleetFlightsRef.current = FLEET_FLIGHTS;
+      setFleetFlights(FLEET_FLIGHTS);
+      drawFleet(FLEET_FLIGHTS, setFleetTarget);
+      setError({
+        message: `Could not load live flights: ${err?.message ?? 'unknown error'}. Showing bundled flights.`,
+        demo: true,
+      });
+    } finally {
+      setFleetLoading(false);
+    }
+  }, []);
+
+  /** Homepage → the map with every flight we can show drawn at once. */
   const openFleet = useCallback(() => {
     navigate('/allflights');
     prefetchMap();
@@ -216,15 +253,27 @@ export function useFlightTracker() {
     setFlight(null);
     flightRef.current = null;
     setMode(MODE.FLEET);
-  }, [navigate]);
+
+    if (source === 'demo') {
+      fleetFlightsRef.current = FLEET_FLIGHTS;
+      setFleetFlights(FLEET_FLIGHTS);
+      setFleetLoading(false);
+    } else {
+      // Let the live list replace the bundled one instead of flashing demo data
+      fleetFlightsRef.current = [];
+      setFleetFlights([]);
+      loadLiveFleet();
+    }
+  }, [navigate, source, loadLiveFleet]);
 
   const dismissFleetFlight = useCallback(() => setFleetTarget(null), []);
 
-  /** Picker → full details for the chosen flight. */
+  /** Picker → full details. Live entries re-query by number for the complete record. */
   const viewFleetFlight = useCallback((f) => {
     setFleetTarget(null);
-    openFlight(f, false);
-  }, [openFlight]);
+    if (source === 'demo') openFlight(f, false);
+    else trackFlight(f.flightNumber);
+  }, [source, openFlight, trackFlight]);
 
   const retry = useCallback(() => {
     setError(null);
@@ -264,7 +313,7 @@ export function useFlightTracker() {
   return {
     mode, flight, loading, error, scheduleData, selectedDayOffset, mapContainerRef,
     source, changeSource,
-    fleetTarget, openFleet, viewFleetFlight, dismissFleetFlight,
+    fleetTarget, openFleet, viewFleetFlight, dismissFleetFlight, fleetFlights, fleetLoading,
     trackFlight, selectFromStrip,
     goBack, retry, refreshFlight, dismissError,
   };

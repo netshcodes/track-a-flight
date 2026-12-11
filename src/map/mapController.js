@@ -66,9 +66,9 @@ export async function initMap(container) {
 
 /**
  * Draw one flight's route and return the layers it created. `onSelect` makes the
- * aircraft marker clickable, which the fleet view uses to open its picker.
+ * aircraft marker clickable; `labels` can be turned off when many flights share the map.
  */
-function renderFlight(flight, onSelect) {
+function renderFlight(flight, { onSelect, labels = true } = {}) {
   const L = getLeaflet();
   const { origin: o, destination: d, progress } = flight;
   const arc = gcArc(o.lat, o.lng, d.lat, d.lng, ARC_STEPS);
@@ -95,15 +95,16 @@ function renderFlight(flight, onSelect) {
     fillColor: ROUTE_STYLE.dest, fillOpacity: 1,
   }).addTo(map);
 
-  const originLabel = L.marker([o.lat, o.lng], {
-    icon: airportIcon(o.code, o.city, ROUTE_STYLE.origin),
-    interactive: false, zIndexOffset: 500,
-  }).addTo(map);
-
-  const destLabel = L.marker([d.lat, d.lng], {
-    icon: airportIcon(d.code, d.city, ROUTE_STYLE.dest),
-    interactive: false, zIndexOffset: 500,
-  }).addTo(map);
+  const labels_ = labels ? [
+    L.marker([o.lat, o.lng], {
+      icon: airportIcon(o.code, o.city, ROUTE_STYLE.origin),
+      interactive: false, zIndexOffset: 500,
+    }).addTo(map),
+    L.marker([d.lat, d.lng], {
+      icon: airportIcon(d.code, d.city, ROUTE_STYLE.dest),
+      interactive: false, zIndexOffset: 500,
+    }).addTo(map),
+  ] : [];
 
   // Aircraft sits at the flown/remaining boundary, pointing along the track
   const at   = arc[flownIdx];
@@ -120,7 +121,7 @@ function renderFlight(flight, onSelect) {
     if (el) el.style.cursor = 'pointer';
   }
 
-  return [flown, remaining, originDot, destDot, originLabel, destLabel, plane];
+  return [flown, remaining, originDot, destDot, ...labels_, plane];
 }
 
 /**
@@ -171,9 +172,10 @@ export function drawFleet(flights, onSelect) {
   clearFlightLayers();
 
   const points = [];
+  const showLabels = flights.length <= 6; // avoid a wall of airport tags on live fleets
   for (const flight of flights) {
     if (!hasPlottableRoute(flight)) continue;
-    flightLayers.push(...renderFlight(flight, onSelect));
+    flightLayers.push(...renderFlight(flight, { onSelect, labels: showLabels }));
     points.push(
       [flight.origin.lat, flight.origin.lng],
       [flight.destination.lat, flight.destination.lng],
