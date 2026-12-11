@@ -2,7 +2,7 @@ import { memo, useEffect, useRef } from 'react';
 import { clsx } from 'clsx';
 import { animatePanelRows } from '../animation/transitions.js';
 import { STATUS_KIND } from '../constants/index.js';
-import { formatPair, liveStats, progressPercent, remainingMinutes, statusKind } from '../util/index.js';
+import { fmtDelta, formatPair, liveStats, progressPercent, remainingMinutes, statusKind } from '../util/index.js';
 
 // Memoized: the biggest tree in tracked mode — only re-render when the flight changes
 function DetailsPanel({ flight: f, onBack }) {
@@ -49,8 +49,16 @@ function DetailsPanel({ flight: f, onBack }) {
       <div className="panel-row flex items-center gap-0 border-b-3 border-ink">
         <div className="flex-1 px-5 py-4 border-r-3 border-ink">
           <div className="font-black text-2xl">{f.origin?.code}</div>
-          <div className="text-xs text-ink/50 font-medium mt-0.5 truncate">{f.origin?.city}</div>
+          <div className="text-xs text-ink/50 font-medium mt-0.5 truncate" title={f.origin?.name ?? ''}>
+            {f.origin?.name ?? f.origin?.city}
+          </div>
           <div className="font-bold text-blue text-sm mt-2">{f.departure}</div>
+          {f.departureDate && <div className="text-[10px] text-ink/40 font-medium">{f.departureDate}</div>}
+          {f.departureDeltaMin ? (
+            <div className={clsx('text-[10px] font-black', f.departureDeltaMin < 0 ? 'text-green' : 'text-red')}>
+              {fmtDelta(f.departureDeltaMin)}
+            </div>
+          ) : null}
         </div>
         <div className="px-3 py-4 text-center border-r-3 border-ink min-w-[70px]">
           <div className="text-xl font-black text-ink/20">→</div>
@@ -58,8 +66,16 @@ function DetailsPanel({ flight: f, onBack }) {
         </div>
         <div className="flex-1 px-5 py-4">
           <div className="font-black text-2xl">{f.destination?.code}</div>
-          <div className="text-xs text-ink/50 font-medium mt-0.5 truncate">{f.destination?.city}</div>
+          <div className="text-xs text-ink/50 font-medium mt-0.5 truncate" title={f.destination?.name ?? ''}>
+            {f.destination?.name ?? f.destination?.city}
+          </div>
           <div className="font-bold text-blue text-sm mt-2">{f.arrival}</div>
+          {f.arrivalDate && <div className="text-[10px] text-ink/40 font-medium">{f.arrivalDate}</div>}
+          {f.arrivalDeltaMin ? (
+            <div className={clsx('text-[10px] font-black', f.arrivalDeltaMin < 0 ? 'text-green' : 'text-red')}>
+              {fmtDelta(f.arrivalDeltaMin)}
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -106,6 +122,7 @@ function DetailsPanel({ flight: f, onBack }) {
         <div className="divide-y-2 divide-ink/10">
           {[
             ['Aircraft',  f.aircraft],
+            ['Distance',  f.distanceKm ? `${f.distanceKm.toLocaleString()} km` : '—'],
             ['Gate',      formatPair(f.gate)],
             ['Terminal',  formatPair(f.terminal)],
             ['Baggage',   f.baggage],

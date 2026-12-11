@@ -1,7 +1,7 @@
 import { memo, useState } from 'react';
 import { clsx } from 'clsx';
 import { STATUS_KIND } from '../constants/index.js';
-import { progressPercent, statusKind, liveStats } from '../util/index.js';
+import { fmtDelta, progressPercent, statusKind, liveStats } from '../util/index.js';
 
 // Memoized: only re-render when the flight changes, not on every App render
 function MobileSheet({ flight: f, onDismiss }) {
@@ -51,6 +51,12 @@ function MobileSheet({ flight: f, onDismiss }) {
             <div>
               <div className="font-black text-xl">{f.origin?.code}</div>
               <div className="text-xs text-blue font-bold">{f.departure}</div>
+              {f.departureDate && <div className="text-[9px] text-ink/40 font-bold">{f.departureDate}</div>}
+              {f.departureDeltaMin ? (
+                <div className={`text-[9px] font-black ${f.departureDeltaMin < 0 ? 'text-green' : 'text-red'}`}>
+                  {fmtDelta(f.departureDeltaMin)}
+                </div>
+              ) : null}
             </div>
             <div className="flex-1 text-center">
               <div className="text-sm text-ink/30 font-black">→</div>
@@ -59,6 +65,12 @@ function MobileSheet({ flight: f, onDismiss }) {
             <div className="text-right">
               <div className="font-black text-xl">{f.destination?.code}</div>
               <div className="text-xs text-blue font-bold">{f.arrival}</div>
+              {f.arrivalDate && <div className="text-[9px] text-ink/40 font-bold">{f.arrivalDate}</div>}
+              {f.arrivalDeltaMin ? (
+                <div className={`text-[9px] font-black ${f.arrivalDeltaMin < 0 ? 'text-green' : 'text-red'}`}>
+                  {fmtDelta(f.arrivalDeltaMin)}
+                </div>
+              ) : null}
             </div>
           </div>
 
