@@ -1,8 +1,10 @@
 import { memo, useState, useRef, useEffect, useCallback } from 'react';
 import { SUGGESTIONS } from '../constants/index.js';
+import { parseFlightCode } from '../util/index.js';
 import { clsx } from 'clsx';
 
 const EXAMPLES = ['AA 257', 'UAL 2202', 'DL 402', 'BA 112'];
+const SOURCES = ['demo', 'live'];
 
 // Static bits — created once instead of on every keystroke render
 const HIDDEN_STYLE = { opacity: 0, visibility: 'hidden', pointerEvents: 'none' };
@@ -31,41 +33,43 @@ const ENTER_HINT = (
 );
 
 // Memoized: stays mounted behind the map in tracked mode, so App re-renders shouldn't reach it
-function SearchOverlay({ onTrack, loading, hidden }) {
-  const [query, setQuery]      = useState('');
-  const [sugs, setSugs]        = useState([]);
+function SearchOverlay({ onTrack, loading, hidden, source, onSourceChange }) {
+  const [query, setQuery]       = useState('');
   const [activeIdx, setActiveIdx] = useState(-1);
-  const [focused, setFocused]  = useState(false);
+  const [focused, setFocused]   = useState(false);
+  const [confirm, setConfirm]   = useState(null); // unparseable query awaiting a decision
   const inputRef = useRef(null);
 
   useEffect(() => { inputRef.current?.focus(); }, []);
 
-  const filter = (val) => {
-    setQuery(val);
-    const q = val.toUpperCase().replace(/\s/g, '');
-    if (!q) { setSugs([]); return; }
-    setSugs(
-      SUGGESTIONS.filter(s => s.key.startsWith(q) || s.code.replace(/\s/g,'').toUpperCase().startsWith(q)).slice(0, 5)
-    );
-    setActiveIdx(-1);
-  };
+  const q = query.toUpperCase().replace(/\s/g, '');
+  const matches = SUGGESTIONS
+    .filter(s => !q || s.key.startsWith(q) || s.code.replace(/\s/g, '').toUpperCase().startsWith(q))
+    .slice(0, 5);
+  const showLiveRow = source === 'live' && q.length >= 2;
+  const rowCount = matches.length + (showLiveRow ? 1 : 0);
 
   const submit = useCallback((val) => {
-    const v = val || query;
-    if (!v.trim()) return;
-    setSugs([]);
-    onTrack(v.trim());
-  }, [query, onTrack]);
+    const v = (val ?? query).trim();
+    if (!v) return;
+    // Live lookups need a full airline + number; ask before spending a request on "UA"
+    if (source === 'live' && !parseFlightCode(v)) {
+      setConfirm(v);
+      return;
+    }
+    setActiveIdx(-1);
+    onTrack(v);
+  }, [query, source, onTrack]);
 
   const handleKey = (e) => {
-    if (e.key === 'ArrowDown') { e.preventDefault(); setActiveIdx(i => Math.min(i+1, sugs.length-1)); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); setActiveIdx(i => Math.max(i-1, 0)); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActiveIdx(i => Math.min(i + 1, rowCount - 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActiveIdx(i => Math.max(i - 1, 0)); }
     else if (e.key === 'Enter') {
       e.preventDefault();
-      if (activeIdx >= 0 && sugs[activeIdx]) submit(sugs[activeIdx].key);
+      if (activeIdx >= 0 && activeIdx < matches.length) submit(matches[activeIdx].key);
       else submit();
     }
-    else if (e.key === 'Escape') { setSugs([]); }
+    else if (e.key === 'Escape') { setActiveIdx(-1); }
   };
 
   return (
@@ -79,6 +83,25 @@ function SearchOverlay({ onTrack, loading, hidden }) {
         FLIGHTTRACK
       </div>
 
+      {/* Demo / Live source toggle */}
+      <div className="absolute top-6 right-6 z-10 flex border-3 border-ink shadow-neo-sm bg-white">
+        {SOURCES.map(s => (
+          <button
+            key={s}
+            onClick={() => onSourceChange(s)}
+            aria-pressed={source === s}
+            className={clsx(
+              'px-3 py-1.5 text-[10px] font-black tracking-[1.5px] uppercase transition-colors',
+              source === s
+                ? s === 'demo' ? 'bg-yellow text-ink' : 'bg-blue text-white'
+                : 'text-ink/40 hover:text-ink'
+            )}
+          >
+            {s}
+          </button>
+        ))}
+      </div>
+
       {/* Background grid lines (neobrutalism texture) */}
       {GRID_BACKDROP}
 
@@ -88,7 +111,9 @@ function SearchOverlay({ onTrack, loading, hidden }) {
           Track any<br />flight, <span className="text-blue">live.</span>
         </h1>
         <p className="text-center text-ink/50 font-medium mb-8 text-sm">
-          Enter a flight number to see real-time position & info.
+          {source === 'demo'
+            ? 'Demo mode — pick a flight below to explore the app offline.'
+            : 'Enter a flight number to see real-time position & info.'}
         </p>
 
         {/* Search box */}
@@ -102,11 +127,11 @@ function SearchOverlay({ onTrack, loading, hidden }) {
               ref={inputRef}
               type="text"
               value={query}
-              onChange={e => filter(e.target.value)}
+              onChange={e => { setQuery(e.target.value); setActiveIdx(-1); }}
               onKeyDown={handleKey}
               onFocus={() => setFocused(true)}
-              onBlur={() => { setFocused(false); setTimeout(() => setSugs([]), 150); }}
-              placeholder="Flight number (e.g. UAL2202, AA257)"
+              onBlur={() => setFocused(false)}
+              placeholder={source === 'demo' ? 'Pick a demo flight or type a number' : 'Flight number (e.g. UAL2202, AA257)'}
               className="flex-1 bg-transparent outline-none py-4 font-semibold text-base text-ink placeholder:text-ink/30"
               autoComplete="off"
               spellCheck={false}
@@ -115,42 +140,47 @@ function SearchOverlay({ onTrack, loading, hidden }) {
             {loading ? SPINNER : ENTER_HINT}
           </div>
 
-          {/* Suggestions — mock matches */}
-          {sugs.length > 0 && (
-            <div className="absolute top-full left-0 right-0 bg-white border-3 border-ink border-t-0 shadow-neo z-30">
-              {sugs.map((s, i) => (
+          {/* Suggestion list + live search row */}
+          {(focused || source === 'demo') && rowCount > 0 && (
+            <div className="absolute top-full left-0 right-0 bg-white border-3 border-ink border-t-0 shadow-neo z-30 max-h-[min(320px,50vh)] overflow-y-auto neo-scroll">
+              {matches.map((s, i) => (
                 <div
                   key={s.key}
                   className={clsx(
-                    'flex items-center gap-3 px-4 py-2.5 cursor-pointer border-b-2 border-ink/10 last:border-0 transition-colors',
+                    'flex items-center gap-3 px-4 py-2.5 cursor-pointer border-b-2 border-ink/10 transition-colors',
                     i === activeIdx ? 'bg-yellow' : 'hover:bg-yellow/40'
                   )}
                   onMouseDown={() => submit(s.key)}
+                  onMouseEnter={() => setActiveIdx(i)}
                 >
                   <span className="font-black text-sm text-blue min-w-[56px]">{s.code}</span>
                   <span className="text-xs text-ink/60 flex-1 truncate">{s.from} → {s.to}</span>
-                  <span className={clsx(
-                    'text-[10px] font-black px-2 py-0.5 border-2 border-ink',
-                    s.status === 'ON TIME' ? 'bg-green text-white' : 'bg-red text-white'
-                  )}>{s.status}</span>
+                  {source === 'demo' ? (
+                    <span className={clsx(
+                      'text-[10px] font-black px-2 py-0.5 border-2 border-ink',
+                      s.status === 'ON TIME' ? 'bg-green text-white' : 'bg-red text-white'
+                    )}>{s.status}</span>
+                  ) : (
+                    <span className="text-[10px] font-black px-2 py-0.5 border-2 border-ink/20 text-ink/40">LIVE</span>
+                  )}
                 </div>
               ))}
-            </div>
-          )}
 
-          {/* Live search hint when no mock match */}
-          {sugs.length === 0 && query.trim().length >= 2 && focused && (
-            <div className="absolute top-full left-0 right-0 bg-white border-3 border-ink border-t-0 shadow-neo z-30">
-              <div
-                className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-yellow/40 transition-colors"
-                onMouseDown={() => submit()}
-              >
-                <span className="text-blue font-black text-sm">↵</span>
-                <span className="text-sm font-semibold text-ink">
-                  Search live for <span className="text-blue font-black">{query.trim().toUpperCase()}</span>
-                </span>
-                <span className="ml-auto text-[10px] font-black text-ink/40 border-2 border-ink/20 px-1.5 py-0.5">LIVE</span>
-              </div>
+              {showLiveRow && (
+                <div
+                  className={clsx(
+                    'flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors',
+                    activeIdx === matches.length ? 'bg-yellow' : 'hover:bg-yellow/40'
+                  )}
+                  onMouseDown={() => submit()}
+                  onMouseEnter={() => setActiveIdx(matches.length)}
+                >
+                  <span className="text-blue font-black text-sm">↵</span>
+                  <span className="text-sm font-semibold text-ink">
+                    Search live for <span className="text-blue font-black">{query.trim().toUpperCase()}</span>
+                  </span>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -169,6 +199,41 @@ function SearchOverlay({ onTrack, loading, hidden }) {
           ))}
         </div>
       </div>
+
+      {/* Confirm before a live lookup on an incomplete code */}
+      {confirm && (
+        <div
+          className="fixed inset-0 z-40 flex items-center justify-center bg-ink/30 px-5"
+          onClick={() => setConfirm(null)}
+        >
+          <div
+            className="w-full max-w-sm bg-white border-3 border-ink shadow-[8px_8px_0_0_#0A0A0A] p-5"
+            role="alertdialog"
+            aria-modal="true"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="font-black text-lg mb-1">Are you sure?</div>
+            <p className="text-sm text-ink/60 font-medium mb-4">
+              “{confirm}” doesn’t look like a complete flight number. Use an airline code plus a
+              number, e.g. <span className="font-black text-ink">UA 89</span>.
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setConfirm(null)}
+                className="flex-1 bg-yellow text-ink font-black text-sm border-3 border-ink
+                           shadow-neo px-4 py-2.5 hover:translate-x-[2px] hover:translate-y-[2px]
+                           hover:shadow-none transition-all duration-100"
+              >Edit</button>
+              <button
+                onClick={() => { const v = confirm; setConfirm(null); onTrack(v); }}
+                className="flex-1 bg-blue text-white font-black text-sm border-3 border-ink
+                           shadow-neo px-4 py-2.5 hover:translate-x-[2px] hover:translate-y-[2px]
+                           hover:shadow-none transition-all duration-100"
+              >Search anyway</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
