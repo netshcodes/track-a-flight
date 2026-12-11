@@ -48,9 +48,13 @@ function SearchOverlay({ onTrack, loading, hidden, source, onSourceChange, onSee
   useEffect(() => { inputRef.current?.focus(); }, []);
 
   const q = query.toUpperCase().replace(/\s/g, '');
-  const matches = SUGGESTIONS
-    .filter(s => !q || s.key.startsWith(q) || s.code.replace(/\s/g, '').toUpperCase().startsWith(q))
-    .slice(0, 5);
+  // Demo mode has no dropdown: the TRY chips are the demo flight list.
+  const matches = source === 'demo'
+    ? []
+    : SUGGESTIONS
+      .filter(s => !q || s.key.startsWith(q) || s.code.replace(/\s/g, '').toUpperCase().startsWith(q))
+      .slice(0, 5);
+  const examples = source === 'demo' ? SUGGESTIONS.map(s => s.code) : EXAMPLES;
   const showLiveRow = source === 'live' && q.length >= 2;
   const rowCount = matches.length + (showLiveRow ? 1 : 0);
 
@@ -199,14 +203,7 @@ function SearchOverlay({ onTrack, loading, hidden, source, onSourceChange, onSee
                 >
                   <span className="font-black text-sm text-blue min-w-[56px]">{s.code}</span>
                   <span className="text-xs text-ink/60 flex-1 truncate">{s.from} → {s.to}</span>
-                  {source === 'demo' ? (
-                    <span className={clsx(
-                      'text-[10px] font-black px-2 py-0.5 border-2 border-ink',
-                      s.status === 'ON TIME' ? 'bg-green text-white' : 'bg-red text-white'
-                    )}>{s.status}</span>
-                  ) : (
-                    <span className="text-[10px] font-black px-2 py-0.5 border-2 border-ink/20 text-ink/40">LIVE</span>
-                  )}
+                  <span className="text-[10px] font-black px-2 py-0.5 border-2 border-ink/20 text-ink/40">LIVE</span>
                 </div>
               ))}
 
@@ -232,7 +229,7 @@ function SearchOverlay({ onTrack, loading, hidden, source, onSourceChange, onSee
         {/* Example chips */}
         <div className="intro flex items-center gap-2 mt-5 flex-wrap justify-center" style={{ '--intro-delay': '340ms' }}>
           <span className="text-xs font-bold text-ink/40 tracking-wider">TRY:</span>
-          {EXAMPLES.map(ex => (
+          {examples.map(ex => (
             <button
               key={ex}
               onClick={() => submit(ex)}
