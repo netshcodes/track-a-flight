@@ -1,10 +1,11 @@
 import { memo, useState } from 'react';
 import { clsx } from 'clsx';
+import DemoBadge from './DemoBadge.jsx';
 import { STATUS_KIND } from '../constants/index.js';
 import { statusKind } from '../util/index.js';
 
 // Memoized: only flight / loading changes affect this bar
-function Navbar({ flight, onSearch, onBack, loading }) {
+function Navbar({ flight, onSearch, onBack, loading, demo }) {
   const [q, setQ] = useState(flight?.flightNumber ?? '');
 
   return (
@@ -54,6 +55,7 @@ function Navbar({ flight, onSearch, onBack, loading }) {
       {/* Flight badge */}
       {flight && (
         <div className="flex items-center gap-2 ml-auto flex-shrink-0">
+          {demo && <DemoBadge />}
           <span className="font-black text-sm text-ink border-3 border-ink px-3 py-1 bg-white shadow-neo-sm hidden md:block">
             {flight.flightNumber}
           </span>

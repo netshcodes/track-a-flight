@@ -2,6 +2,7 @@ import { memo, useState, useRef, useEffect, useCallback } from 'react';
 import { SUGGESTIONS } from '../constants/index.js';
 import { parseFlightCode } from '../util/index.js';
 import { clsx } from 'clsx';
+import DemoBadge from './DemoBadge.jsx';
 
 const EXAMPLES = ['AA 257', 'UAL 2202', 'DL 402', 'BA 112'];
 const SOURCES = ['demo', 'live'];
@@ -94,24 +95,27 @@ function SearchOverlay({ onTrack, loading, hidden, source, onSourceChange, onSee
 
       {/* Demo / Live source toggle */}
       <div
-        className="intro absolute top-6 right-6 z-10 flex border-3 border-ink shadow-neo-sm bg-white"
+        className="intro absolute top-6 right-6 z-10 flex flex-col items-end gap-1.5"
         style={{ '--intro-delay': '60ms' }}
       >
-        {SOURCES.map(s => (
-          <button
-            key={s}
-            onClick={() => onSourceChange(s)}
-            aria-pressed={source === s}
-            className={clsx(
-              'px-3 py-1.5 text-[10px] font-black tracking-[1.5px] uppercase transition-colors',
-              source === s
-                ? s === 'demo' ? 'bg-yellow text-ink' : 'bg-blue text-white'
-                : 'text-ink/40 hover:text-ink'
-            )}
-          >
-            {s}
-          </button>
-        ))}
+        <div className="flex border-3 border-ink shadow-neo-sm bg-white">
+          {SOURCES.map(s => (
+            <button
+              key={s}
+              onClick={() => onSourceChange(s)}
+              aria-pressed={source === s}
+              className={clsx(
+                'px-3 py-1.5 text-[10px] font-black tracking-[1.5px] uppercase transition-colors',
+                source === s
+                  ? s === 'demo' ? 'bg-yellow text-ink' : 'bg-blue text-white'
+                  : 'text-ink/40 hover:text-ink'
+              )}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+        {source === 'demo' && <DemoBadge />}
       </div>
 
       {/* Background grid lines (neobrutalism texture) */}
