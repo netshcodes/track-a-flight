@@ -15,7 +15,7 @@ const FLIGHT_PATH = `${ORBIT_PATH} C 8 42 240 10 332 12`;
 const HIDDEN_STYLE = { opacity: 0, visibility: 'hidden', pointerEvents: 'none' };
 
 const GRID_BACKDROP = (
-  <div className="absolute inset-0 opacity-[0.04] pointer-events-none"
+  <div className="absolute -inset-12 opacity-[0.04] pointer-events-none grid-drift"
     style={{ backgroundImage: 'linear-gradient(#000 1px, transparent 1px), linear-gradient(90deg, #000 1px, transparent 1px)',
              backgroundSize: '48px 48px' }} />
 );
@@ -84,12 +84,15 @@ function SearchOverlay({ onTrack, loading, hidden, source, onSourceChange }) {
       style={hidden ? HIDDEN_STYLE : undefined}
     >
       {/* Logo */}
-      <div className="absolute top-7 left-8 font-black text-sm tracking-[4px] text-ink uppercase">
+      <div className="intro absolute top-7 left-8 font-black text-sm tracking-[4px] text-ink uppercase">
         FLIGHTTRACK
       </div>
 
       {/* Demo / Live source toggle */}
-      <div className="absolute top-6 right-6 z-10 flex border-3 border-ink shadow-neo-sm bg-white">
+      <div
+        className="intro absolute top-6 right-6 z-10 flex border-3 border-ink shadow-neo-sm bg-white"
+        style={{ '--intro-delay': '60ms' }}
+      >
         {SOURCES.map(s => (
           <button
             key={s}
@@ -112,7 +115,7 @@ function SearchOverlay({ onTrack, loading, hidden, source, onSourceChange }) {
 
       <div className="w-full max-w-lg relative z-10">
         {/* Headline with the landing flight path */}
-        <div className="relative mb-4">
+        <div className="intro relative mb-4" style={{ '--intro-delay': '120ms' }}>
           <h1 className="font-black text-[clamp(36px,6vw,60px)] leading-[1.08] tracking-tight text-ink text-center">
             Track any<br />flight, <span className="text-blue">live.</span>
           </h1>
@@ -151,14 +154,14 @@ function SearchOverlay({ onTrack, loading, hidden, source, onSourceChange }) {
             </g>
           </svg>
         </div>
-        <p className="text-center text-ink/50 font-medium mb-8 text-sm">
+        <p className="intro text-center text-ink/50 font-medium mb-8 text-sm" style={{ '--intro-delay': '200ms' }}>
           {source === 'demo'
             ? 'Demo mode — pick a flight below to explore the app offline.'
             : 'Enter a flight number to see real-time position & info.'}
         </p>
 
         {/* Search box */}
-        <div className="relative">
+        <div className="intro relative" style={{ '--intro-delay': '260ms' }}>
           <div className="flex items-center gap-3 bg-white border-3 border-ink shadow-neo px-4 transition-all duration-100
                           focus-within:shadow-neo-lg focus-within:-translate-x-[2px] focus-within:-translate-y-[2px]">
             {/* Search icon */}
@@ -227,7 +230,7 @@ function SearchOverlay({ onTrack, loading, hidden, source, onSourceChange }) {
         </div>
 
         {/* Example chips */}
-        <div className="flex items-center gap-2 mt-5 flex-wrap justify-center">
+        <div className="intro flex items-center gap-2 mt-5 flex-wrap justify-center" style={{ '--intro-delay': '340ms' }}>
           <span className="text-xs font-bold text-ink/40 tracking-wider">TRY:</span>
           {EXAMPLES.map(ex => (
             <button

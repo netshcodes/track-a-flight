@@ -82,6 +82,28 @@
   to   { opacity: 1; }
 }
 
+/* ── Search screen entrance ── */
+.intro {
+  opacity: 0;
+  animation: intro-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--intro-delay, 0s);
+}
+
+@keyframes intro-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Slow drift of the background grid; the layer is oversized so no edge shows. */
+.grid-drift { animation: grid-drift 24s linear infinite; }
+
+@keyframes grid-drift {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(48px, 48px, 0); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .landing-flight { display: none; }
+  .intro { opacity: 1; animation: none; }
+  .grid-drift { animation: none; }
 }
