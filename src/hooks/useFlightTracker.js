@@ -8,14 +8,17 @@ import { animateToSearch, animateToTracked } from '../animation/transitions.js';
 import { prefetchGsap } from '../animation/gsapLoader.js';
 import { FLIGHTS } from '../constants/index.js';
 import {
-  clearMap, drawFlight, initMap, invalidateMapSize, prefetchMap,
+  clearMap, drawFleet, drawFlight, initMap, invalidateMapSize, prefetchMap,
 } from '../map/mapController.js';
 import { lookupFlight } from '../services/flights.js';
 import {
   applyInstance, buildScheduleInstances, normalizeFlight, pickDefaultInstance,
 } from '../util/index.js';
 
-export const MODE = { SEARCH: 'search', TRACKED: 'tracked' };
+export const MODE = { SEARCH: 'search', FLEET: 'fleet', TRACKED: 'tracked' };
+
+// Every bundled flight, drawn together in the fleet view.
+const FLEET_FLIGHTS = Object.values(FLIGHTS);
 
 export function useFlightTracker() {
   const [mode, setMode]                 = useState(MODE.SEARCH);
@@ -25,6 +28,7 @@ export function useFlightTracker() {
   const [scheduleData, setScheduleData] = useState(null); // { baseFlight, instances }
   const [selectedDayOffset, setSelectedDayOffset] = useState(null); // which pill is active
   const [source, setSource] = useState('live'); // 'live' hits the API, 'demo' uses FLIGHTS
+  const [fleetTarget, setFleetTarget] = useState(null); // flight shown in the fleet picker
 
   const mapContainerRef = useRef(null);
   const searchingRef    = useRef(false);
@@ -39,19 +43,30 @@ export function useFlightTracker() {
     const prev = prevModeRef.current;
     if (mode === prev) return;
     prevModeRef.current = mode;
-    if (mode !== MODE.TRACKED || prev !== MODE.SEARCH) return;
+
+    // Leaving the map is handled by the action that clears it (goBack / closeFleet)
+    if (mode === MODE.SEARCH) return;
 
     const container = mapContainerRef.current;
-    const f = flightRef.current;
-    if (container) {
+    const enteringMap = prev === MODE.SEARCH;
+
+    if (enteringMap && container) {
       initMap(container).then(() => {
         invalidateMapSize();
         // Not animated: the overlay is still covering the map at this point
-        drawFlight(f, { animate: false });
+        if (mode === MODE.FLEET) drawFleet(FLEET_FLIGHTS, setFleetTarget);
+        else drawFlight(flightRef.current, { animate: false });
       }).catch(e => console.error('initMap:', e));
+      // Animate the overlay away; re-measure once layout has settled
+      animateToTracked(() => setTimeout(invalidateMapSize, 50));
+      return;
     }
-    // Animate the overlay away; re-measure once layout has settled
-    animateToTracked(() => setTimeout(invalidateMapSize, 50));
+
+    if (mode === MODE.TRACKED) {
+      // Coming from the fleet picker: the map already exists, swap to the single route
+      try { drawFlight(flightRef.current); } catch (e) { console.error(e); }
+      animateToTracked(() => setTimeout(invalidateMapSize, 50));
+    }
   }, [mode]);
 
   const showFlight = useCallback((next) => {
@@ -171,6 +186,26 @@ export function useFlightTracker() {
     });
   }, []);
 
+  /** Homepage → the map with every bundled flight drawn at once. */
+  const openFleet = useCallback(() => {
+    prefetchMap();
+    setMode(MODE.FLEET);
+  }, []);
+
+  const closeFleet = useCallback(() => {
+    setFleetTarget(null);
+    clearMap();
+    animateToSearch(() => setMode(MODE.SEARCH));
+  }, []);
+
+  const dismissFleetFlight = useCallback(() => setFleetTarget(null), []);
+
+  /** Picker → full details for the chosen flight. */
+  const viewFleetFlight = useCallback((f) => {
+    setFleetTarget(null);
+    openFlight(f, false);
+  }, [openFlight]);
+
   const retry = useCallback(() => {
     setError(null);
     if (lastQueryRef.current) trackFlight(lastQueryRef.current);
@@ -184,6 +219,7 @@ export function useFlightTracker() {
   return {
     mode, flight, loading, error, scheduleData, selectedDayOffset, mapContainerRef,
     source, changeSource,
+    fleetTarget, openFleet, closeFleet, viewFleetFlight, dismissFleetFlight,
     trackFlight, selectFromStrip,
     goBack, retry, refreshFlight, dismissError,
   };
