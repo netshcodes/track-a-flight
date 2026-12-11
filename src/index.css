@@ -64,21 +64,9 @@
 /* ── Landing flight ── */
 .landing-flight { overflow: visible; }
 
-.landing-track {
-  opacity: 0;
-  animation: landing-track 2.2s ease-out 0.15s both;
-}
-
 .landing-plane {
   opacity: 0;
   animation: landing-plane 0.25s ease-out 0.15s both;
-}
-
-@keyframes landing-track {
-  0%   { opacity: 0; }
-  12%  { opacity: 0.18; }
-  65%  { opacity: 0.18; }
-  100% { opacity: 0; }
 }
 
 @keyframes landing-plane {

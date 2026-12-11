@@ -134,17 +134,9 @@ function SearchOverlay({ onTrack, loading, hidden, source, onSourceChange, onSee
           aria-hidden="true"
           preserveAspectRatio="xMidYMid meet"
         >
-          {/* Dashed orbit, fades in with the plane and out once it has left */}
-          <ellipse
-            cx="200" cy="180" rx="240" ry="170"
-            className="landing-track"
-            stroke="#0A0A0A"
-            strokeWidth="1.5"
-            strokeDasharray="4 6"
-          />
           <g className="landing-plane">
             <animateMotion
-              dur="2s"
+              dur="3.6s"
               begin="0.15s"
               fill="freeze"
               rotate="auto"
