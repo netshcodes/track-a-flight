@@ -3,7 +3,7 @@
  * pure composition. Owns the flight data, the mode, and the imperative map calls that
  * have to be sequenced against React's renders.
  */
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { animateToSearch, animateToTracked } from '../animation/transitions.js';
 import { prefetchGsap } from '../animation/gsapLoader.js';
 import { FLIGHTS } from '../constants/index.js';
@@ -12,7 +12,8 @@ import {
 } from '../map/mapController.js';
 import { lookupFlight } from '../services/flights.js';
 import {
-  applyInstance, buildScheduleInstances, normalizeFlight, pickDefaultInstance,
+  applyInstance, buildScheduleInstances, flightRouteParam, normalizeFlight,
+  parseRoute, pickDefaultInstance, routePath,
 } from '../util/index.js';
 
 export const MODE = { SEARCH: 'search', FLEET: 'fleet', TRACKED: 'tracked' };
@@ -36,6 +37,13 @@ export function useFlightTracker() {
   const flightRef       = useRef(null);
   const lastQueryRef    = useRef('');
 
+  // Actions write history; renders never do. Skipping when the path already matches
+  // keeps browser back/forward (which changed the URL itself) from pushing duplicates.
+  const navigate = useCallback((path) => {
+    if (window.location.pathname === path) return;
+    window.history.pushState({}, '', path);
+  }, []);
+
   // Leaflet is only built when the user actually reaches the map (the chunk is prefetched
   // at search time, so it is already warm). initMap handles StrictMode's double-invoke via
   // its container identity check, so there is nothing to clean up here.
@@ -44,7 +52,7 @@ export function useFlightTracker() {
     if (mode === prev) return;
     prevModeRef.current = mode;
 
-    // Leaving the map is handled by the action that clears it (goBack / closeFleet)
+    // Leaving the map is handled by the action that clears it (goBack)
     if (mode === MODE.SEARCH) return;
 
     const container = mapContainerRef.current;
@@ -62,6 +70,12 @@ export function useFlightTracker() {
       return;
     }
 
+    if (mode === MODE.FLEET) {
+      // Back from a tracked flight: redraw the whole fleet
+      drawFleet(FLEET_FLIGHTS, setFleetTarget);
+      return;
+    }
+
     if (mode === MODE.TRACKED) {
       // Coming from the fleet picker: the map already exists, swap to the single route
       try { drawFlight(flightRef.current); } catch (e) { console.error(e); }
@@ -76,10 +90,13 @@ export function useFlightTracker() {
 
   /** Shared tail for both sources: open the map on a flight, or refresh it in place. */
   const openFlight = useCallback((flightData, alreadyTracking) => {
+    const path = `/flight/${flightRouteParam(flightData.flightNumber)}`;
+
     if (alreadyTracking) {
       // Refreshing from the navbar — skip the schedule UI and update the map directly
       showFlight(flightData);
       try { drawFlight(flightData); } catch (e) { console.error(e); }
+      navigate(path);
       return;
     }
 
@@ -91,7 +108,8 @@ export function useFlightTracker() {
     setSelectedDayOffset(opening.dayOffset);
     showFlight(applyInstance(flightData, opening));
     setMode(MODE.TRACKED);
-  }, [showFlight]);
+    navigate(path);
+  }, [showFlight, navigate]);
 
   const trackFlight = useCallback(async (raw, alreadyTracking = false) => {
     if (searchingRef.current || !raw?.trim()) return;
@@ -175,28 +193,30 @@ export function useFlightTracker() {
   }, [scheduleData, showFlight]);
 
   const goBack = useCallback(() => {
+    navigate('/');
     clearMap();
     // Animate while the elements still exist, then unmount them by changing mode
     animateToSearch(() => {
       setScheduleData(null);
       setSelectedDayOffset(null);
+      setFleetTarget(null);
       setMode(MODE.SEARCH);
       setFlight(null);
       flightRef.current = null;
     });
-  }, []);
+  }, [navigate]);
 
   /** Homepage → the map with every bundled flight drawn at once. */
   const openFleet = useCallback(() => {
+    navigate('/allflights');
     prefetchMap();
-    setMode(MODE.FLEET);
-  }, []);
-
-  const closeFleet = useCallback(() => {
     setFleetTarget(null);
-    clearMap();
-    animateToSearch(() => setMode(MODE.SEARCH));
-  }, []);
+    setScheduleData(null);
+    setSelectedDayOffset(null);
+    setFlight(null);
+    flightRef.current = null;
+    setMode(MODE.FLEET);
+  }, [navigate]);
 
   const dismissFleetFlight = useCallback(() => setFleetTarget(null), []);
 
@@ -216,10 +236,35 @@ export function useFlightTracker() {
   const dismissError  = useCallback(() => setError(null), []);
   const changeSource  = useCallback(next => setSource(next), []);
 
+  // Landing URL: /allflights opens the fleet, /flight/UA1001 tracks that flight.
+  useEffect(() => {
+    const route = parseRoute(window.location.pathname);
+    if (route.name === 'fleet') openFleet();
+    else if (route.name === 'flight') trackFlight(route.number);
+    // Mount only: later URL changes are covered by the popstate listener below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Browser back/forward: reconcile the UI with the URL that is already current.
+  useEffect(() => {
+    const onPop = () => {
+      const route = parseRoute(window.location.pathname);
+      const canonical = routePath(route);
+      if (canonical !== window.location.pathname) {
+        window.history.replaceState({}, '', canonical);
+      }
+      if (route.name === 'fleet') openFleet();
+      else if (route.name === 'flight') trackFlight(route.number);
+      else goBack();
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [openFleet, trackFlight, goBack]);
+
   return {
     mode, flight, loading, error, scheduleData, selectedDayOffset, mapContainerRef,
     source, changeSource,
-    fleetTarget, openFleet, closeFleet, viewFleetFlight, dismissFleetFlight,
+    fleetTarget, openFleet, viewFleetFlight, dismissFleetFlight,
     trackFlight, selectFromStrip,
     goBack, retry, refreshFlight, dismissError,
   };
