@@ -68,10 +68,7 @@ export default async function handler(req, res) {
 
     const body = await upstream.text();
 
-    if (upstream.status === 204 || (upstream.ok && body.trim() === '')) {
-      return res.status(404).json({ error: 'No flight found with that number' });
-    }
-    if (upstream.status === 404) {
+    if (upstream.status === 404 || upstream.status === 204 || (upstream.ok && body.trim() === '')) {
       return res.status(404).json({ error: 'No flight found with that number' });
     }
     if (upstream.status === 429) {
