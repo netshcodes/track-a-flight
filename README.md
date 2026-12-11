@@ -27,6 +27,12 @@ registration, revised departure and arrival times.
 A strip along the bottom of the map switches between **yesterday / today / tomorrow** for the same
 service, so you can look at a flight that has already landed or has not left yet.
 
+A **Demo / Live** toggle sits in the top-right of the search screen. **Demo** lists the bundled
+flights and tracks them instantly, with no network request and no API key. **Live** sends the flight
+number to the provider; the same flights stay in the list as quick picks, but selecting one there
+always performs a real lookup rather than showing bundled data. Submitting an incomplete code such
+as `UA` asks for confirmation before spending a request.
+
 ## Why it's useful
 
 - **Genuinely real data.** Status, times, duration, aircraft, gate and terminal come from the
@@ -148,6 +154,8 @@ npm run dev       # UI only — flight lookups fall back to demo data
 ```
 
 `npm run dev:api` is the one to use for real data. Plain `npm run dev` is faster for pure UI work.
+With the toggle set to **Demo**, neither needs a key: the bundled flights are tracked entirely
+offline.
 
 | Script | What it does |
 | --- | --- |
@@ -250,6 +258,9 @@ Both of these caused real, hard-to-diagnose bugs. They are documented in
   position payload; on plans without it they show `—`.
 - **Weather is not wired up.** The panel has the slot; [Open-Meteo](https://open-meteo.com) would
   fill it with no API key.
+- **Quick picks in live mode are shortcuts, not data.** The search list shows the bundled flights in
+  both modes; in live mode choosing one performs a real lookup, so bundled values are never shown as
+  live.
 - **OpenStreetMap tiles** are fetched under the public
   [tile usage policy](https://operations.osmfoundation.org/policies/tiles/). Fine at personal
   traffic; move to a keyed provider such as MapTiler before promoting the app widely.
