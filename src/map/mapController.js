@@ -48,9 +48,15 @@ export async function initMap(container) {
     center:             WORLD_VIEW.center,
     zoom:               WORLD_VIEW.zoom,
     minZoom:            MAP_OPTIONS.minZoom,
-    // Panning across the date line jumps to the original world copy, so the map loops
-    // horizontally instead of drifting into endless empty copies.
-    worldCopyJump:      true,
+  });
+
+  // Loop the world horizontally. After any pan, a center outside one world copy is
+  // shifted back by a world width, so the jump is at most the overshoot of one gesture
+  // (worldCopyJump only reacts to drags longer than half a world, which slow drags skip).
+  map.on('moveend', () => {
+    const center = map.getCenter();
+    if (center.lng > 180) map.setView([center.lat, center.lng - 360], map.getZoom(), { animate: false });
+    else if (center.lng < -180) map.setView([center.lat, center.lng + 360], map.getZoom(), { animate: false });
   });
 
   // Tiles are attached later, by ensureTileLayer() — see the note in drawFlight().

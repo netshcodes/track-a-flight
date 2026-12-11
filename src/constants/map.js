@@ -22,6 +22,8 @@ export const MAP_OPTIONS = {
 export const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 export const TILE_OPTIONS = {
   maxZoom: 19,
+  // Keep a few extra rings of tiles loaded so the anti-meridian snap never shows blanks
+  keepBuffer: 4,
   attribution: '© <a href="https://openstreetmap.org/copyright">OpenStreetMap</a> contributors',
 };
 
