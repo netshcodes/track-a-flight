@@ -91,9 +91,11 @@ function SearchOverlay({ onTrack, loading, hidden, source, onSourceChange, onSee
       )}
     >
       {/* Logo */}
-      <div className="intro absolute top-7 left-8 font-black text-sm tracking-[4px] text-ink uppercase">
-        FLIGHTTRACK
-      </div>
+      <img
+        src="/icon.svg"
+        alt="FlightTrack"
+        className="intro absolute top-6 left-8 w-8 h-8 shadow-neo-sm"
+      />
 
       {/* Demo / Live source toggle */}
       <div
