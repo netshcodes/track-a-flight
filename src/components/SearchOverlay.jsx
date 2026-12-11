@@ -142,9 +142,9 @@ function SearchOverlay({ onTrack, loading, hidden, source, onSourceChange, onSee
               rotate="auto"
               path={FLIGHT_PATH}
             />
-            {/* Paper-plane dart, drawn around the origin so rotate="auto" aims it */}
+            {/* Paper-plane dart, nose on +x so rotate="auto" points it along the path */}
             <path
-              d="M -9 0 L 7 -6 L 3 0 L 7 6 Z"
+              d="M 9 0 L -7 -6 L -3 0 L -7 6 Z"
               fill="#0052FF"
               stroke="#0A0A0A"
               strokeWidth="1.5"
