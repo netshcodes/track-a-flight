@@ -48,6 +48,9 @@ export async function initMap(container) {
     center:             WORLD_VIEW.center,
     zoom:               WORLD_VIEW.zoom,
     minZoom:            MAP_OPTIONS.minZoom,
+    // Panning across the date line jumps to the original world copy, so the map loops
+    // horizontally instead of drifting into endless empty copies.
+    worldCopyJump:      true,
   });
 
   // Tiles are attached later, by ensureTileLayer() — see the note in drawFlight().
