@@ -12,7 +12,11 @@ function Navbar({ flight, onSearch, onBack, loading, demo }) {
     <nav id="navbar" className="absolute top-0 left-0 right-0 z-30 h-[60px] flex items-center gap-3 px-4
                                 bg-cream border-b-3 border-ink shadow-[0_3px_0_#0A0A0A]">
       {/* Logo */}
-      <span className="font-black tracking-[3px] text-xs text-ink uppercase flex-shrink-0 hidden sm:block">FT</span>
+      <img
+        src="/icon.svg"
+        alt="FlightTrack"
+        className="w-7 h-7 flex-shrink-0 shadow-neo-sm hidden sm:block"
+      />
 
       {/* Back button */}
       <button
