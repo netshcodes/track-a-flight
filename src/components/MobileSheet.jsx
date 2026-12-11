@@ -1,7 +1,7 @@
 import { memo, useState } from 'react';
 import { clsx } from 'clsx';
 import { STATUS_KIND } from '../constants/index.js';
-import { progressPercent, statusKind } from '../util/index.js';
+import { progressPercent, statusKind, liveStats } from '../util/index.js';
 
 // Memoized: only re-render when the flight changes, not on every App render
 function MobileSheet({ flight: f, onDismiss }) {
@@ -77,15 +77,11 @@ function MobileSheet({ flight: f, onDismiss }) {
 
           {/* Stats */}
           <div className="grid grid-cols-3 gap-2 mb-4">
-            {[
-              { l: 'ALT', v: (f.altitude ?? 0).toLocaleString(), u: 'ft' },
-              { l: 'SPD', v: String(f.speed ?? '—'), u: 'kts' },
-              { l: 'HDG', v: String(f.heading ?? '—'), u: '' },
-            ].map(s => (
-              <div key={s.l} className="bg-white border-3 border-ink shadow-neo-sm p-2">
-                <div className="text-[8px] font-black tracking-wider text-ink/40">{s.l}</div>
-                <div className="font-black text-sm leading-none mt-1">{s.v}</div>
-                {s.u && <div className="text-[9px] text-ink/40 mt-0.5">{s.u}</div>}
+            {liveStats(f).map(s => (
+              <div key={s.label} className="bg-white border-3 border-ink shadow-neo-sm p-2">
+                <div className="text-[8px] font-black tracking-wider text-ink/40">{s.label}</div>
+                <div className="font-black text-sm leading-none mt-1">{s.value}</div>
+                {s.unit && <div className="text-[9px] text-ink/40 mt-0.5">{s.unit}</div>}
               </div>
             ))}
           </div>

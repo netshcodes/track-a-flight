@@ -2,7 +2,7 @@ import { memo, useEffect, useRef } from 'react';
 import { clsx } from 'clsx';
 import { animatePanelRows } from '../animation/transitions.js';
 import { STATUS_KIND } from '../constants/index.js';
-import { formatPair, progressPercent, remainingMinutes, statusKind } from '../util/index.js';
+import { formatPair, liveStats, progressPercent, remainingMinutes, statusKind } from '../util/index.js';
 
 // Memoized: the biggest tree in tracked mode — only re-render when the flight changes
 function DetailsPanel({ flight: f, onBack }) {
@@ -90,11 +90,7 @@ function DetailsPanel({ flight: f, onBack }) {
       <div className="panel-row px-5 py-4 border-b-3 border-ink">
         <div className="text-[10px] font-black tracking-[2px] text-ink/40 mb-3">LIVE DATA</div>
         <div className="grid grid-cols-3 gap-2">
-          {[
-            { label: 'ALT', value: (f.altitude ?? 0).toLocaleString(), unit: 'ft' },
-            { label: 'SPD', value: String(f.speed ?? '—'), unit: 'kts' },
-            { label: 'HDG', value: String(f.heading ?? '—'), unit: '' },
-          ].map(s => (
+          {liveStats(f).map(s => (
             <div key={s.label} className="bg-white border-3 border-ink shadow-neo-sm p-2.5">
               <div className="text-[8px] font-black tracking-[1.5px] text-ink/40 mb-1">{s.label}</div>
               <div className="font-black text-base leading-none">{s.value}</div>

@@ -30,3 +30,12 @@ export function hasPlottableRoute(flight) {
 export function formatPair(pair) {
   return pair?.dep && pair?.arr ? `${pair.dep} → ${pair.arr}` : '—';
 }
+
+/** The three live telemetry readouts, formatted once for every panel that shows them. */
+export function liveStats(flight) {
+  return [
+    { label: 'ALT', value: (flight.altitude ?? 0).toLocaleString(), unit: 'ft' },
+    { label: 'SPD', value: String(flight.speed ?? '—'), unit: 'kts' },
+    { label: 'HDG', value: String(flight.heading ?? '—'), unit: '' },
+  ];
+}
