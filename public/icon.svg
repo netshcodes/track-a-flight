@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="FlightTrack">
-  <rect x="1" y="1" width="30" height="30" fill="#FFE500" stroke="#0A0A0A" stroke-width="2"/>
+  <rect x="1" y="1" width="30" height="30" fill="none" stroke="#0A0A0A" stroke-width="2"/>
   <path d="M26 16 L8 8.5 L13.5 16 L8 23.5 Z" fill="#0052FF" stroke="#0A0A0A" stroke-width="2" stroke-linejoin="round"/>
   <path d="M4 13 h2.5 M4 19 h2.5" stroke="#0A0A0A" stroke-width="1.5" stroke-linecap="round"/>
 </svg>
