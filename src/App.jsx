@@ -12,6 +12,7 @@ import SearchOverlay from './components/SearchOverlay.jsx';
 export default function App() {
   const {
     mode, flight, loading, error, scheduleData, selectedDayOffset, mapContainerRef,
+    source, changeSource,
     trackFlight, selectFromStrip,
     goBack, retry, refreshFlight, dismissError,
   } = useFlightTracker();
@@ -24,7 +25,13 @@ export default function App() {
 
       <FlightMap ref={mapContainerRef} visible={tracked} />
 
-      <SearchOverlay onTrack={trackFlight} loading={loading} hidden={tracked} />
+      <SearchOverlay
+        onTrack={trackFlight}
+        loading={loading}
+        hidden={tracked}
+        source={source}
+        onSourceChange={changeSource}
+      />
 
       {tracked && (
         <Navbar

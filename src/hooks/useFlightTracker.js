@@ -24,6 +24,7 @@ export function useFlightTracker() {
   const [error, setError]               = useState(null);
   const [scheduleData, setScheduleData] = useState(null); // { baseFlight, instances }
   const [selectedDayOffset, setSelectedDayOffset] = useState(null); // which pill is active
+  const [source, setSource] = useState('live'); // 'live' hits the API, 'demo' uses FLIGHTS
 
   const mapContainerRef = useRef(null);
   const searchingRef    = useRef(false);
@@ -58,12 +59,47 @@ export function useFlightTracker() {
     setFlight(next);
   }, []);
 
+  /** Shared tail for both sources: open the map on a flight, or refresh it in place. */
+  const openFlight = useCallback((flightData, alreadyTracking) => {
+    if (alreadyTracking) {
+      // Refreshing from the navbar — skip the schedule UI and update the map directly
+      showFlight(flightData);
+      try { drawFlight(flightData); } catch (e) { console.error(e); }
+      return;
+    }
+
+    // Straight to the map — no picker screen. The strip along the bottom of the map is
+    // where the user switches between yesterday / today / tomorrow.
+    const instances = buildScheduleInstances(flightData);
+    const opening   = pickDefaultInstance(instances);
+    setScheduleData({ baseFlight: flightData, instances });
+    setSelectedDayOffset(opening.dayOffset);
+    showFlight(applyInstance(flightData, opening));
+    setMode(MODE.TRACKED);
+  }, [showFlight]);
+
   const trackFlight = useCallback(async (raw, alreadyTracking = false) => {
     if (searchingRef.current || !raw?.trim()) return;
     const query = raw.trim();
+    lastQueryRef.current = query;
+
+    // Demo mode never touches the network: resolve straight against the bundled set.
+    if (source === 'demo') {
+      setError(null);
+      const key  = normalizeFlight(query);
+      const demo = key ? FLIGHTS[key] : null;
+      if (!demo) {
+        setError({
+          message: `"${query.toUpperCase()}" isn't in the demo set. Pick one of the demo flights.`,
+          demo: false,
+        });
+        return;
+      }
+      openFlight(demo, alreadyTracking);
+      return;
+    }
 
     searchingRef.current = true;
-    lastQueryRef.current = query;
     setLoading(true);
     setError(null);
 
@@ -106,26 +142,12 @@ export function useFlightTracker() {
         });
       }
 
-      if (alreadyTracking) {
-        // Refreshing from the navbar — skip the schedule UI and update the map directly
-        showFlight(flightData);
-        try { drawFlight(flightData); } catch (e) { console.error(e); }
-        return;
-      }
-
-      // Straight to the map — no picker screen. The strip along the bottom of the map is
-      // where the user switches between yesterday / today / tomorrow.
-      const instances = buildScheduleInstances(flightData);
-      const opening   = pickDefaultInstance(instances);
-      setScheduleData({ baseFlight: flightData, instances });
-      setSelectedDayOffset(opening.dayOffset);
-      showFlight(applyInstance(flightData, opening));
-      setMode(MODE.TRACKED);
+      openFlight(flightData, alreadyTracking);
     } finally {
       setLoading(false);
       searchingRef.current = false;
     }
-  }, [showFlight]);
+  }, [source, openFlight]);
 
   /** From the ScheduleStrip — already tracked, so just redraw. */
   const selectFromStrip = useCallback((instance) => {
@@ -157,9 +179,11 @@ export function useFlightTracker() {
   // Stable identities so the memoized components can actually skip re-renders
   const refreshFlight = useCallback(v => trackFlight(v, true), [trackFlight]);
   const dismissError  = useCallback(() => setError(null), []);
+  const changeSource  = useCallback(next => setSource(next), []);
 
   return {
     mode, flight, loading, error, scheduleData, selectedDayOffset, mapContainerRef,
+    source, changeSource,
     trackFlight, selectFromStrip,
     goBack, retry, refreshFlight, dismissError,
   };
