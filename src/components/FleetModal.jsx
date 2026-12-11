@@ -22,11 +22,11 @@ export default function FleetModal({ flight: f, onView, onDismiss }) {
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-ink/30 px-5"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-ink/30 px-5 fade-in"
       onClick={onDismiss}
     >
       <div
-        className="w-full max-w-sm bg-white border-3 border-ink shadow-[8px_8px_0_0_#0A0A0A]"
+        className="w-full max-w-sm bg-white border-3 border-ink shadow-[8px_8px_0_0_#0A0A0A] pop-in"
         role="dialog"
         aria-modal="true"
         aria-label={`${f.flightNumber} flight summary`}

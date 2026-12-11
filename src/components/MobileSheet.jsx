@@ -17,6 +17,7 @@ function MobileSheet({ flight: f, onDismiss }) {
 
   return (
     <div
+      id="mobile-sheet"
       className="absolute bottom-0 left-0 right-0 z-30 bg-cream border-t-3 border-ink
                  md:hidden overflow-y-auto neo-scroll"
       style={{ maxHeight: '60vh', transform: 'translateY(0)' }}

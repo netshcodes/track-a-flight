@@ -106,8 +106,23 @@
   to   { transform: translate3d(48px, 48px, 0); }
 }
 
+/* ── Overlay entrances (modals / backdrops) ── */
+.fade-in { animation: fade-in 0.18s ease-out both; }
+.pop-in  { animation: pop-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .landing-flight { display: none; }
   .intro { opacity: 1; animation: none; }
   .grid-drift { animation: none; }
+  .fade-in, .pop-in { animation: none; }
 }

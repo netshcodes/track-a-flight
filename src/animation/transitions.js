@@ -13,19 +13,27 @@ function timeline(build, onDone) {
     .catch(() => onDone());
 }
 
-/** Search → tracked. The overlays are already hidden by React before this runs. */
+// One motion language for every route: quick, decelerating entrances; quicker exits.
+const EASE_IN  = 'expo.out';
+const EASE_OUT = 'power2.in';
+
+/** Search → map (tracked or fleet). Every chrome element animates if it exists. */
 export function animateToTracked(onDone) {
   timeline(tl => {
-    tl.from('#navbar',        { y: -60, duration: 0.4,  ease: 'expo.out' }, 0);
-    tl.from('#details-panel', { x: 80,  duration: 0.55, ease: 'expo.out' }, 0.15);
+    tl.from('#navbar',        { y: -60,  duration: 0.32, ease: EASE_IN }, 0);
+    tl.from('#fleet-bar',     { y: -60,  duration: 0.32, ease: EASE_IN }, 0);
+    tl.from('#details-panel', { x: 80,   duration: 0.4,  ease: EASE_IN }, 0.08);
+    tl.from('#mobile-sheet',  { y: '100%', duration: 0.4, ease: EASE_IN }, 0.08);
   }, onDone);
 }
 
-/** Tracked → search. Slides the chrome out, then onDone unmounts it. */
+/** Map → search. Slides the chrome out, then onDone unmounts it. */
 export function animateToSearch(onDone) {
   timeline(tl => {
-    tl.to('#details-panel', { x: 80, duration: 0.3,  ease: 'power2.in' }, 0);
-    tl.to('#navbar',        { y: -60, duration: 0.25, ease: 'power2.in' }, 0);
+    tl.to('#details-panel', { x: 80,     duration: 0.22, ease: EASE_OUT }, 0);
+    tl.to('#mobile-sheet',  { y: '100%', duration: 0.22, ease: EASE_OUT }, 0);
+    tl.to('#navbar',        { y: -60,    duration: 0.2,  ease: EASE_OUT }, 0);
+    tl.to('#fleet-bar',     { y: -60,    duration: 0.2,  ease: EASE_OUT }, 0);
   }, onDone);
 }
 

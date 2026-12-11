@@ -6,7 +6,7 @@ import DemoBadge from './DemoBadge.jsx';
  */
 export default function FleetBar({ onBack, demo }) {
   return (
-    <nav className="absolute top-0 left-0 right-0 z-30 h-[60px] flex items-center gap-3 px-4
+    <nav id="fleet-bar" className="absolute top-0 left-0 right-0 z-30 h-[60px] flex items-center gap-3 px-4
                     bg-cream border-b-3 border-ink shadow-[0_3px_0_#0A0A0A]">
       <button
         onClick={onBack}

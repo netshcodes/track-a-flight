@@ -13,8 +13,6 @@ const ORBIT_PATH = 'M 8 82 C 8 18 392 18 392 82 C 392 146 8 146 8 82';
 const FLIGHT_PATH = `${ORBIT_PATH} C 8 42 240 10 332 12`;
 
 // Static bits — created once instead of on every keystroke render
-const HIDDEN_STYLE = { opacity: 0, visibility: 'hidden', pointerEvents: 'none' };
-
 const GRID_BACKDROP = (
   <div className="absolute -inset-12 opacity-[0.04] pointer-events-none grid-drift"
     style={{ backgroundImage: 'linear-gradient(#000 1px, transparent 1px), linear-gradient(90deg, #000 1px, transparent 1px)',
@@ -85,8 +83,12 @@ function SearchOverlay({ onTrack, loading, hidden, source, onSourceChange, onSee
   return (
     <div
       id="search-overlay"
-      className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-cream px-5"
-      style={hidden ? HIDDEN_STYLE : undefined}
+      aria-hidden={hidden || undefined}
+      className={clsx(
+        'absolute inset-0 z-20 flex flex-col items-center justify-center bg-cream px-5',
+        'transition-opacity duration-300 ease-out',
+        hidden ? 'opacity-0 pointer-events-none' : 'opacity-100',
+      )}
     >
       {/* Logo */}
       <div className="intro absolute top-7 left-8 font-black text-sm tracking-[4px] text-ink uppercase">
@@ -292,11 +294,11 @@ function SearchOverlay({ onTrack, loading, hidden, source, onSourceChange, onSee
       {/* Confirm before a live lookup on an incomplete code */}
       {confirm && (
         <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-ink/30 px-5"
+          className="fixed inset-0 z-40 flex items-center justify-center bg-ink/30 px-5 fade-in"
           onClick={() => setConfirm(null)}
         >
           <div
-            className="w-full max-w-sm bg-white border-3 border-ink shadow-[8px_8px_0_0_#0A0A0A] p-5"
+            className="w-full max-w-sm bg-white border-3 border-ink shadow-[8px_8px_0_0_#0A0A0A] p-5 pop-in"
             role="alertdialog"
             aria-modal="true"
             onClick={e => e.stopPropagation()}
