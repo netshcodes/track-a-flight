@@ -7,10 +7,10 @@ import DemoBadge from './DemoBadge.jsx';
 const EXAMPLES = ['AA 257', 'UAL 2202', 'DL 402', 'BA 112'];
 const SOURCES = ['demo', 'live'];
 
-// One orbit around the headline, starting at the left edge (the "T") and finishing
-// above "live". Drawn in a 400x140 box that scales with the headline block.
-const ORBIT_PATH = 'M 8 82 C 8 18 392 18 392 82 C 392 146 8 146 8 82';
-const FLIGHT_PATH = `${ORBIT_PATH} C 8 42 240 10 332 12`;
+// The plane enters off-screen left, orbits the middle container, and leaves right.
+// Coordinates are in a 400x360 box matched to the search content; overflow is visible,
+// so the entry and exit travel across the whole viewport.
+const FLIGHT_PATH = 'M -500 180 C -250 180 0 10 200 10 C 420 10 480 140 460 180 C 440 260 300 350 200 350 C 60 350 -60 260 -40 180 C -20 100 120 40 220 40 C 420 40 700 70 900 90';
 
 // Static bits — created once instead of on every keystroke render
 const GRID_BACKDROP = (
@@ -126,45 +126,46 @@ function SearchOverlay({ onTrack, loading, hidden, source, onSourceChange, onSee
       {GRID_BACKDROP}
 
       <div className="w-full max-w-lg relative z-10">
-        {/* Headline with the landing flight path */}
+        {/* Landing flight: enters left, orbits the content, exits right */}
+        <svg
+          className="landing-flight absolute inset-0 w-full h-full pointer-events-none"
+          viewBox="0 0 400 360"
+          fill="none"
+          aria-hidden="true"
+          preserveAspectRatio="xMidYMid meet"
+        >
+          {/* Dashed orbit, fades in with the plane and out once it has left */}
+          <ellipse
+            cx="200" cy="180" rx="240" ry="170"
+            className="landing-track"
+            stroke="#0A0A0A"
+            strokeWidth="1.5"
+            strokeDasharray="4 6"
+          />
+          <g className="landing-plane">
+            <animateMotion
+              dur="2s"
+              begin="0.15s"
+              fill="freeze"
+              rotate="auto"
+              path={FLIGHT_PATH}
+            />
+            {/* Paper-plane dart, drawn around the origin so rotate="auto" aims it */}
+            <path
+              d="M -9 0 L 7 -6 L 3 0 L 7 6 Z"
+              fill="#0052FF"
+              stroke="#0A0A0A"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            />
+          </g>
+        </svg>
+
+        {/* Headline */}
         <div className="intro relative mb-4" style={{ '--intro-delay': '120ms' }}>
           <h1 className="font-black text-[clamp(36px,6vw,60px)] leading-[1.08] tracking-tight text-ink text-center">
             Track any<br />flight, <span className="text-blue">live.</span>
           </h1>
-
-          <svg
-            className="landing-flight absolute inset-0 w-full h-full pointer-events-none"
-            viewBox="0 0 400 140"
-            fill="none"
-            aria-hidden="true"
-            preserveAspectRatio="xMidYMid meet"
-          >
-            {/* Dashed orbit, fades in with the plane and out once it has landed */}
-            <path
-              d={ORBIT_PATH}
-              className="landing-track"
-              stroke="#0A0A0A"
-              strokeWidth="1.5"
-              strokeDasharray="4 6"
-            />
-            <g className="landing-plane">
-              <animateMotion
-                dur="1.2s"
-                begin="0.15s"
-                fill="freeze"
-                rotate="auto"
-                path={FLIGHT_PATH}
-              />
-              {/* Paper-plane dart, drawn around the origin so rotate="auto" aims it */}
-              <path
-                d="M -9 0 L 7 -6 L 3 0 L 7 6 Z"
-                fill="#0052FF"
-                stroke="#0A0A0A"
-                strokeWidth="1.5"
-                strokeLinejoin="round"
-              />
-            </g>
-          </svg>
         </div>
         <p className="intro text-center text-ink/50 font-medium mb-8 text-sm" style={{ '--intro-delay': '200ms' }}>
           {source === 'demo'
