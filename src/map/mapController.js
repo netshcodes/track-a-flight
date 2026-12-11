@@ -65,29 +65,11 @@ export async function initMap(container) {
 }
 
 /**
- * Draw a flight's route, replacing whatever was drawn before.
- *
- * Pass `animate: false` when the map is still hidden behind an overlay — an animated fit
- * requests intermediate-zoom tiles and then cancels them (net::ERR_ABORTED) for frames
- * nobody sees.
+ * Draw one flight's route and return the layers it created. `onSelect` makes the
+ * aircraft marker clickable, which the fleet view uses to open its picker.
  */
-export function drawFlight(flight, { animate = true } = {}) {
-  if (!map) return;
+function renderFlight(flight, onSelect) {
   const L = getLeaflet();
-
-  // Attach tiles only once the view is about to be positioned. Leaflet needs a
-  // center/zoom before a layer can be added, so the map is created on the world view —
-  // attaching tiles there would fire a batch of world-zoom requests that the fitBounds
-  // below cancels a moment later.
-  ensureTileLayer();
-  if (!flight) return;
-
-  clearFlightLayers();
-  if (!hasPlottableRoute(flight)) {
-    setTimeout(() => map?.invalidateSize(), 100);
-    return;
-  }
-
   const { origin: o, destination: d, progress } = flight;
   const arc = gcArc(o.lat, o.lng, d.lat, d.lng, ARC_STEPS);
   const flownIdx = Math.max(1, Math.min(arc.length - 1, Math.round(progress * arc.length)));
@@ -131,8 +113,43 @@ export function drawFlight(flight, { animate = true } = {}) {
     zIndexOffset: 1000,
   }).addTo(map);
 
-  flightLayers.push(flown, remaining, originDot, destDot, originLabel, destLabel, plane);
+  if (onSelect) {
+    plane.on('click', () => onSelect(flight));
+    plane.bindTooltip(flight.flightNumber, { direction: 'top', offset: [0, -12] });
+    const el = plane.getElement();
+    if (el) el.style.cursor = 'pointer';
+  }
 
+  return [flown, remaining, originDot, destDot, originLabel, destLabel, plane];
+}
+
+/**
+ * Draw a flight's route, replacing whatever was drawn before.
+ *
+ * Pass `animate: false` when the map is still hidden behind an overlay — an animated fit
+ * requests intermediate-zoom tiles and then cancels them (net::ERR_ABORTED) for frames
+ * nobody sees.
+ */
+export function drawFlight(flight, { animate = true } = {}) {
+  if (!map) return;
+  const L = getLeaflet();
+
+  // Attach tiles only once the view is about to be positioned. Leaflet needs a
+  // center/zoom before a layer can be added, so the map is created on the world view —
+  // attaching tiles there would fire a batch of world-zoom requests that the fitBounds
+  // below cancels a moment later.
+  ensureTileLayer();
+  if (!flight) return;
+
+  clearFlightLayers();
+  if (!hasPlottableRoute(flight)) {
+    setTimeout(() => map?.invalidateSize(), 100);
+    return;
+  }
+
+  flightLayers = renderFlight(flight);
+
+  const { origin: o, destination: d } = flight;
   map.fitBounds(L.latLngBounds([[o.lat, o.lng], [d.lat, d.lng]]), {
     padding:  MAP_OPTIONS.fitPadding,
     maxZoom:  MAP_OPTIONS.fitMaxZoom,
@@ -141,6 +158,36 @@ export function drawFlight(flight, { animate = true } = {}) {
   });
 
   // Trigger resize in case the container changed size while it was hidden
+  setTimeout(() => map?.invalidateSize(), 100);
+}
+
+/**
+ * Draw every flight at once (the fleet view). Each aircraft marker calls
+ * `onSelect(flight)`, so the caller owns what clicking a plane does.
+ */
+export function drawFleet(flights, onSelect) {
+  if (!map) return;
+  ensureTileLayer();
+  clearFlightLayers();
+
+  const points = [];
+  for (const flight of flights) {
+    if (!hasPlottableRoute(flight)) continue;
+    flightLayers.push(...renderFlight(flight, onSelect));
+    points.push(
+      [flight.origin.lat, flight.origin.lng],
+      [flight.destination.lat, flight.destination.lng],
+    );
+  }
+
+  if (points.length) {
+    map.fitBounds(getLeaflet().latLngBounds(points), {
+      padding:  MAP_OPTIONS.fitPadding,
+      maxZoom:  MAP_OPTIONS.fitMaxZoom,
+      duration: MAP_OPTIONS.fitDuration,
+    });
+  }
+
   setTimeout(() => map?.invalidateSize(), 100);
 }
 
