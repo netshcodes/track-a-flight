@@ -10,15 +10,3 @@ export const IATA_TO_ICAO_AIRLINE = {
   SK:'SAS', AY:'FIN', TP:'TAP', U2:'EZY', FR:'RYR', VY:'VLG',
   W6:'WZZ', PC:'PGT', XQ:'SXS', S7:'SBI', SU:'AFL',
 };
-
-export const AIRLINE_NAMES = {
-  AAL:'American Airlines', UAL:'United Airlines', DAL:'Delta Air Lines',
-  SWA:'Southwest Airlines', JBU:'JetBlue Airways', ASA:'Alaska Airlines',
-  BAW:'British Airways', DLH:'Lufthansa', AFR:'Air France', KLM:'KLM',
-  UAE:'Emirates', QTR:'Qatar Airways', ETD:'Etihad Airways',
-  THY:'Turkish Airlines', SIA:'Singapore Airlines', CPA:'Cathay Pacific',
-  JAL:'Japan Airlines', ANA:'ANA', KAL:'Korean Air', AAR:'Asiana Airlines',
-  CCA:'Air China', CES:'China Eastern', AIC:'Air India',
-  ACA:'Air Canada', WJA:'WestJet', QFA:'Qantas', ANZ:'Air New Zealand',
-  EZY:'easyJet', RYR:'Ryanair', VLG:'Vueling', WZZ:'Wizz Air',
-};
