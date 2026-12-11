@@ -97,6 +97,30 @@ function computeProgress(dep, arr, nowMs) {
   return Math.min(1, Math.max(0, (nowMs - from) / (to - from)));
 }
 
+/** GET an API path and parse it, turning a non-JSON body into a legible error. */
+async function fetchJson(path, signal) {
+  const res = await fetch(path, { signal });
+  // Read once as text: a missing /api route is served the SPA's index.html, and parsing
+  // that as JSON would surface a cryptic "Unexpected token '<'" instead of the cause.
+  const raw = await res.text();
+  let payload = null;
+  try {
+    payload = raw ? JSON.parse(raw) : null;
+  } catch {
+    payload = null;
+  }
+  if (!payload) {
+    throw new Error(res.ok
+      ? 'Flight API returned a non-JSON response. Serve the app with `npm run dev:api`, not plain Vite.'
+      : `HTTP ${res.status}`);
+  }
+  if (!res.ok) {
+    // The relay reports its own failures as JSON; surface that text, it is user-facing
+    throw new Error(payload.error ?? `HTTP ${res.status}`);
+  }
+  return payload;
+}
+
 export async function lookupFlight(rawInput) {
   const parsed = parseFlightCode(rawInput);
   if (!parsed) throw new Error(`Cannot parse flight code: ${rawInput}`);
@@ -106,24 +130,7 @@ export async function lookupFlight(rawInput) {
 
   let payload;
   try {
-    const res = await fetch(`/api/flight/${parsed.prefix}${parsed.number}`, { signal: ctrl.signal });
-    // Read once as text: a missing /api route is served the SPA's index.html, and parsing
-    // that as JSON would surface a cryptic "Unexpected token '<'" instead of the cause.
-    const raw = await res.text();
-    try {
-      payload = raw ? JSON.parse(raw) : null;
-    } catch {
-      payload = null;
-    }
-    if (!payload) {
-      throw new Error(res.ok
-        ? 'Flight API returned a non-JSON response. Serve the app with `npm run dev:api`, not plain Vite.'
-        : `HTTP ${res.status}`);
-    }
-    if (!res.ok) {
-      // The relay reports its own failures as JSON; surface that text, it is user-facing
-      throw new Error(payload.error ?? `HTTP ${res.status}`);
-    }
+    payload = await fetchJson(`/api/flight/${parsed.prefix}${parsed.number}`, ctrl.signal);
   } catch (err) {
     if (err.name === 'AbortError') throw new Error('Request timed out');
     throw err;
@@ -189,4 +196,115 @@ export async function lookupFlight(rawInput) {
     /** Real scheduled departure, so the day strip stops inventing 09:00 UTC. */
     _depUtc: dep ? { hour: dep.getUTCHours(), minute: dep.getUTCMinutes() } : null,
   };
+}
+
+/* ── Fleet: airport FIDS ─────────────────────────────────────────────────────── */
+
+const MAX_FLEET = 80;
+
+/** "2026-12-11 05:10-08:00" → "05:10 AM" (already the airport's local clock). */
+function fmtLocalStamp(stamp) {
+  const m = /\s(\d{2}):(\d{2})/.exec(String(stamp ?? ''));
+  if (!m) return '--:--';
+  const h = Number(m[1]) % 12 || 12;
+  return `${String(h).padStart(2, '0')}:${m[2]} ${Number(m[1]) < 12 ? 'AM' : 'PM'}`;
+}
+
+/** Endpoint from a FIDS airport record; synchronous because the payload has coordinates. */
+function syncEndpoint(a) {
+  if (!a) return null;
+  const lat = a.location?.lat;
+  const lon = a.location?.lon ?? a.location?.lng;
+  const code = a.iata || a.icao || '—';
+  return {
+    code,
+    city: a.municipalityName || a.shortName || a.name || code,
+    name: a.name || a.shortName || null,
+    tz: a.timeZone || 'UTC',
+    lat: typeof lat === 'number' ? lat : 0,
+    lng: typeof lon === 'number' ? lon : 0,
+  };
+}
+
+/** One FIDS entry → the flight-record shape the map and modal already understand. */
+function toFleetRecord(entry, hub) {
+  const depM = entry?.departure;
+  const arrM = entry?.arrival;
+  const origin = syncEndpoint(depM?.airport) ?? (depM ? hub : null);
+  const destination = syncEndpoint(arrM?.airport) ?? (arrM ? hub : null);
+  if (!origin || !destination || !entry?.number) return null;
+
+  const dep = parseUtc(depM?.revisedTime?.utc) ?? parseUtc(depM?.scheduledTime?.utc);
+  const arr = parseUtc(arrM?.revisedTime?.utc) ?? parseUtc(arrM?.scheduledTime?.utc);
+  const durationMin = dep && arr ? Math.round((arr - dep) / 60000) : null;
+
+  return {
+    airline:      entry.airline?.name ?? 'Unknown airline',
+    flightNumber: entry.number,
+    status:       STATUS_MAP[entry.status] ?? FLIGHT_STATUS.SCHEDULED,
+    origin,
+    destination,
+    departure: fmtLocalStamp(depM?.revisedTime?.local ?? depM?.scheduledTime?.local),
+    arrival:   fmtLocalStamp(arrM?.revisedTime?.local ?? arrM?.scheduledTime?.local),
+    duration: durationMin
+      ? `${Math.floor(durationMin / 60)}h ${durationMin % 60}m`
+      : gcDuration(origin, destination),
+    progress: computeProgress(dep, arr, Date.now()),
+    altitude: '—', speed: '—', heading: '—',
+    aircraft: entry.aircraft?.model
+      ? `${entry.aircraft.model}${entry.aircraft.reg ? ` (${entry.aircraft.reg})` : ''}`
+      : 'Unknown aircraft',
+    gate:     { dep: depM?.gate ?? '—', arr: arrM?.gate ?? '—' },
+    terminal: { dep: depM?.terminal ?? '—', arr: arrM?.terminal ?? '—' },
+    baggage:  arrM?.baggageBelt ?? '—',
+    weather:  { temp: '—', desc: '—', emoji: '—' },
+    _live: true,
+  };
+}
+
+/** Departures + arrivals at one airport, as flight records. */
+export async function lookupAirportFlights(code) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+
+  let payload;
+  try {
+    payload = await fetchJson(`/api/airport/${code}`, ctrl.signal);
+  } catch (err) {
+    if (err.name === 'AbortError') throw new Error('Request timed out');
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const known = await getAirport(code);
+  const hub = known
+    ? { code, city: known.city, name: null, tz: 'UTC', lat: known.lat, lng: known.lng }
+    : { code, city: code, name: null, tz: 'UTC', lat: 0, lng: 0 };
+
+  return [...(payload.departures ?? []), ...(payload.arrivals ?? [])]
+    .map(entry => toFleetRecord(entry, hub))
+    .filter(f => f && hasPlottableRoute(f));
+}
+
+/**
+ * Every flight we can list across `codes`, deduped and capped so the map stays light.
+ * A failed airport is skipped; callers decide what to show when nothing comes back.
+ */
+export async function lookupFleet(codes) {
+  const results = await Promise.allSettled(codes.map(lookupAirportFlights));
+  const seen = new Set();
+  const out = [];
+
+  for (const result of results) {
+    if (result.status !== 'fulfilled') continue;
+    for (const f of result.value) {
+      const key = `${f.flightNumber}|${f.departure}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(f);
+      if (out.length >= MAX_FLEET) return out;
+    }
+  }
+  return out;
 }
