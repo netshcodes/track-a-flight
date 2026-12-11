@@ -6,6 +6,11 @@ import { clsx } from 'clsx';
 const EXAMPLES = ['AA 257', 'UAL 2202', 'DL 402', 'BA 112'];
 const SOURCES = ['demo', 'live'];
 
+// One orbit around the headline, starting at the left edge (the "T") and finishing
+// above "live". Drawn in a 400x140 box that scales with the headline block.
+const ORBIT_PATH = 'M 8 82 C 8 18 392 18 392 82 C 392 146 8 146 8 82';
+const FLIGHT_PATH = `${ORBIT_PATH} C 8 42 240 10 332 12`;
+
 // Static bits — created once instead of on every keystroke render
 const HIDDEN_STYLE = { opacity: 0, visibility: 'hidden', pointerEvents: 'none' };
 
@@ -106,10 +111,46 @@ function SearchOverlay({ onTrack, loading, hidden, source, onSourceChange }) {
       {GRID_BACKDROP}
 
       <div className="w-full max-w-lg relative z-10">
-        {/* Headline */}
-        <h1 className="font-black text-[clamp(36px,6vw,60px)] leading-[1.08] tracking-tight text-ink mb-4 text-center">
-          Track any<br />flight, <span className="text-blue">live.</span>
-        </h1>
+        {/* Headline with the landing flight path */}
+        <div className="relative mb-4">
+          <h1 className="font-black text-[clamp(36px,6vw,60px)] leading-[1.08] tracking-tight text-ink text-center">
+            Track any<br />flight, <span className="text-blue">live.</span>
+          </h1>
+
+          <svg
+            className="landing-flight absolute inset-0 w-full h-full pointer-events-none"
+            viewBox="0 0 400 140"
+            fill="none"
+            aria-hidden="true"
+            preserveAspectRatio="xMidYMid meet"
+          >
+            {/* Dashed orbit, fades in with the plane and out once it has landed */}
+            <path
+              d={ORBIT_PATH}
+              className="landing-track"
+              stroke="#0A0A0A"
+              strokeWidth="1.5"
+              strokeDasharray="4 6"
+            />
+            <g className="landing-plane">
+              <animateMotion
+                dur="1.2s"
+                begin="0.15s"
+                fill="freeze"
+                rotate="auto"
+                path={FLIGHT_PATH}
+              />
+              {/* Paper-plane dart, drawn around the origin so rotate="auto" aims it */}
+              <path
+                d="M -9 0 L 7 -6 L 3 0 L 7 6 Z"
+                fill="#0052FF"
+                stroke="#0A0A0A"
+                strokeWidth="1.5"
+                strokeLinejoin="round"
+              />
+            </g>
+          </svg>
+        </div>
         <p className="text-center text-ink/50 font-medium mb-8 text-sm">
           {source === 'demo'
             ? 'Demo mode — pick a flight below to explore the app offline.'
