@@ -256,6 +256,38 @@ function SearchOverlay({ onTrack, loading, hidden, source, onSourceChange, onSee
         </button>
       </div>
 
+      {/* Footer credits */}
+      <footer
+        className="intro absolute bottom-5 left-0 right-0 z-10 flex flex-wrap items-center
+                   justify-center gap-x-3 gap-y-1 px-5 text-[10px] font-bold tracking-wider
+                   text-ink/40 uppercase"
+        style={{ '--intro-delay': '480ms' }}
+      >
+        <span>
+          Built by{' '}
+          <a
+            href="https://github.com/netshcodes"
+            target="_blank"
+            rel="noreferrer"
+            className="text-ink/60 hover:text-ink underline decoration-2 underline-offset-2"
+          >@netshcodes</a>
+        </span>
+        <span aria-hidden="true">·</span>
+        <a
+          href="https://netsh.codes"
+          target="_blank"
+          rel="noreferrer"
+          className="text-ink/60 hover:text-ink underline decoration-2 underline-offset-2"
+        >netsh.codes</a>
+        <span aria-hidden="true">·</span>
+        <a
+          href="https://x.com/netshcodes"
+          target="_blank"
+          rel="noreferrer"
+          className="text-ink/60 hover:text-ink underline decoration-2 underline-offset-2"
+        >X / @netshcodes</a>
+      </footer>
+
       {/* Confirm before a live lookup on an incomplete code */}
       {confirm && (
         <div
