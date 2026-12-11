@@ -7,7 +7,8 @@
  */
 import { FLIGHT_STATUS } from '../constants/index.js';
 import {
-  fmtTimeWithZone, gcDuration, makeUnknownAirport, parseFlightCode,
+  fmtTimeWithZone, fmtWeekdayDate, gcDistanceKm, gcDuration, hasPlottableRoute,
+  makeUnknownAirport, parseFlightCode,
 } from '../util/index.js';
 import { getAirport } from './airports.js';
 
@@ -74,11 +75,17 @@ async function toEndpoint(slot) {
   const tz = a.timeZone || 'UTC';
 
   if (typeof lat === 'number' && typeof lon === 'number') {
-    return { code, city: a.municipalityName || a.shortName || a.name || code, tz, lat, lng: lon };
+    return {
+      code, city: a.municipalityName || a.shortName || a.name || code,
+      name: a.name || a.shortName || null, tz, lat, lng: lon,
+    };
   }
 
   const known = (await getAirport(a.icao || a.iata)) ?? makeUnknownAirport(code);
-  return { code, city: a.municipalityName || known.city || code, tz, lat: known.lat, lng: known.lng };
+  return {
+    code, city: a.municipalityName || known.city || code,
+    name: a.name || null, tz, lat: known.lat, lng: known.lng,
+  };
 }
 
 /** Fraction of the flight elapsed, from the real timetable. */
@@ -132,6 +139,8 @@ export async function lookupFlight(rawInput) {
 
   const dep = pickTime(f.departure);
   const arr = pickTime(f.arrival);
+  const schedDep = parseUtc(f.departure?.scheduledTime?.utc);
+  const schedArr = parseUtc(f.arrival?.scheduledTime?.utc);
   const [origin, destination] = await Promise.all([
     toEndpoint(f.departure),
     toEndpoint(f.arrival),
@@ -149,6 +158,14 @@ export async function lookupFlight(rawInput) {
 
     departure: dep ? fmtTimeWithZone(dep, origin.tz) : '--:--',
     arrival:   arr ? fmtTimeWithZone(arr, destination.tz) : '--:--',
+    departureDate: dep ? fmtWeekdayDate(dep, origin.tz) : null,
+    arrivalDate:   arr ? fmtWeekdayDate(arr, destination.tz) : null,
+    // Negative = ahead of schedule ("6 min early"), positive = late
+    departureDeltaMin: dep && schedDep ? Math.round((dep - schedDep) / 60000) : null,
+    arrivalDeltaMin:   arr && schedArr ? Math.round((arr - schedArr) / 60000) : null,
+    distanceKm: hasPlottableRoute({ origin, destination })
+      ? Math.round(gcDistanceKm(origin, destination))
+      : null,
     duration:  durationMin
       ? `${Math.floor(durationMin / 60)}h ${durationMin % 60}m`
       : gcDuration(origin, destination),

@@ -76,6 +76,11 @@ export function applyInstance(baseFlight, instance) {
     status:    instance.status,
     departure: instance.dep,
     arrival:   instance.arr,
+    // The real date / delay belongs to the live instance; other days are extrapolated
+    departureDate: instance.dateStr,
+    arrivalDate:   null,
+    departureDeltaMin: null,
+    arrivalDeltaMin:   null,
   };
 }
 

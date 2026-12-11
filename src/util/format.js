@@ -3,7 +3,7 @@
 // Intl formatters are expensive to construct, and toLocaleTimeString/toLocaleDateString
 // build a throwaway one on every call — so each is built once per time zone, lazily, and reused.
 const timeFmts = new Map();
-let dateFmt = null;
+const dateFmts = new Map();
 
 function timeFormatter(timeZone, withZone) {
   const key = `${timeZone}|${withZone}`;
@@ -28,12 +28,34 @@ export function fmtTimeWithZone(date, timeZone = 'UTC') {
   return timeFormatter(timeZone, true).format(date);
 }
 
-/** Calendar date in UTC, e.g. "Aug 16". */
-export function fmtDate(date) {
-  dateFmt ??= new Intl.DateTimeFormat('en-US', {
-    month: 'short', day: 'numeric', timeZone: 'UTC',
-  });
-  return dateFmt.format(date);
+function dateFormatter(timeZone, withWeekday) {
+  const key = `${timeZone}|${withWeekday}`;
+  let fmt = dateFmts.get(key);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat('en-US', {
+      month: 'short', day: 'numeric', timeZone,
+      ...(withWeekday ? { weekday: 'short' } : {}),
+    });
+    dateFmts.set(key, fmt);
+  }
+  return fmt;
+}
+
+/** Calendar date in `timeZone` (UTC by default), e.g. "Aug 16". */
+export function fmtDate(date, timeZone = 'UTC') {
+  return dateFormatter(timeZone, false).format(date);
+}
+
+/** Weekday + date in `timeZone`, e.g. "Fri, Dec 11". */
+export function fmtWeekdayDate(date, timeZone = 'UTC') {
+  return dateFormatter(timeZone, true).format(date);
+}
+
+/** "6 min early" / "12 min late"; null when on time or unknown. */
+export function fmtDelta(minutes) {
+  if (minutes == null || minutes === 0) return null;
+  const m = Math.abs(Math.round(minutes));
+  return `${m} min ${minutes < 0 ? 'early' : 'late'}`;
 }
 
 /** Parse a "5h 30m" duration string back into minutes; 0 when it does not parse. */
