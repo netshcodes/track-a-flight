@@ -72,53 +72,53 @@ export function useFlightTracker() {
     prefetchMap();
     prefetchGsap();
 
-    let flightData = null;
-    let apiError   = null;
+    // try/finally: the search lock and spinner must clear on every path, including an
+    // unexpected throw while building the schedule.
     try {
-      flightData = await lookupFlight(query);
-    } catch (err) {
-      apiError = err?.message ?? 'Unknown error';
-    }
+      let flightData = null;
+      let apiError   = null;
+      try {
+        flightData = await lookupFlight(query);
+      } catch (err) {
+        apiError = err?.message ?? 'Unknown error';
+      }
 
-    if (!flightData) {
-      const key  = normalizeFlight(query);
-      const demo = key ? FLIGHTS[key] : null;
+      if (!flightData) {
+        const key  = normalizeFlight(query);
+        const demo = key ? FLIGHTS[key] : null;
 
-      if (!demo) {
+        if (!demo) {
+          setError(apiError
+            ? `Could not track "${query.toUpperCase()}": ${apiError}`
+            : `Flight "${query.toUpperCase()}" wasn't found. It may not be airborne right now.`);
+          return;
+        }
+
+        flightData = demo;
         setError(apiError
-          ? `Could not track "${query.toUpperCase()}": ${apiError}`
-          : `Flight "${query.toUpperCase()}" wasn't found. It may not be airborne right now.`);
-        setLoading(false);
-        searchingRef.current = false;
+          ? `Live data unavailable: ${apiError}\n\nShowing demo data for ${demo.flightNumber}.`
+          : `Couldn't load live data. Showing demo data for ${demo.flightNumber}.`);
+      }
+
+      if (alreadyTracking) {
+        // Refreshing from the navbar — skip the schedule UI and update the map directly
+        showFlight(flightData);
+        try { drawFlight(flightData); } catch (e) { console.error(e); }
         return;
       }
 
-      flightData = demo;
-      setError(apiError
-        ? `Live data unavailable: ${apiError}\n\nShowing demo data for ${demo.flightNumber}.`
-        : `Couldn't load live data. Showing demo data for ${demo.flightNumber}.`);
-    }
-
-    setLoading(false);
-
-    if (alreadyTracking) {
-      // Refreshing from the navbar — skip the schedule UI and update the map directly
-      showFlight(flightData);
-      try { drawFlight(flightData); } catch (e) { console.error(e); }
+      // Straight to the map — no picker screen. The strip along the bottom of the map is
+      // where the user switches between yesterday / today / tomorrow.
+      const instances = buildScheduleInstances(flightData);
+      const opening   = pickDefaultInstance(instances);
+      setScheduleData({ baseFlight: flightData, instances });
+      setSelectedDayOffset(opening.dayOffset);
+      showFlight(applyInstance(flightData, opening));
+      setMode(MODE.TRACKED);
+    } finally {
+      setLoading(false);
       searchingRef.current = false;
-      return;
     }
-
-    // Straight to the map — no picker screen. The strip along the bottom of the map is
-    // where the user switches between yesterday / today / tomorrow.
-    const instances = buildScheduleInstances(flightData);
-    const opening   = pickDefaultInstance(instances);
-    setScheduleData({ baseFlight: flightData, instances });
-    setSelectedDayOffset(opening.dayOffset);
-    showFlight(applyInstance(flightData, opening));
-    setMode(MODE.TRACKED);
-
-    searchingRef.current = false;
   }, [showFlight]);
 
   /** From the ScheduleStrip — already tracked, so just redraw. */
