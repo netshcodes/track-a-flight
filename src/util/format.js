@@ -21,9 +21,9 @@ export function fmtDate(date) {
   return dateFmt.format(date);
 }
 
-/** Parse a "5h 30m" duration string back into minutes. */
+/** Parse a "5h 30m" duration string back into minutes; 0 when it does not parse. */
 export function parseDurationMin(duration) {
-  const [h, m] = (duration || '0h 0m')
-    .replace('h ', ':').replace('m', '').split(':').map(Number);
-  return (h || 0) * 60 + (m || 0);
+  const match = /^(\d+)\s*h\s*(\d+)\s*m?$/i.exec(String(duration ?? '').trim());
+  if (!match) return 0;
+  return Number(match[1]) * 60 + Number(match[2]);
 }
