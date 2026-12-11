@@ -9,4 +9,5 @@ export * from './flight.js';
 export * from './flightCode.js';
 export * from './format.js';
 export * from './geo.js';
+export * from './route.js';
 export * from './schedule.js';
