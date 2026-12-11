@@ -4,7 +4,6 @@ import { parseFlightCode } from '../util/index.js';
 import { clsx } from 'clsx';
 import DemoBadge from './DemoBadge.jsx';
 
-const EXAMPLES = ['AA 257', 'UAL 2202', 'DL 402', 'BA 112'];
 const SOURCES = ['demo', 'live'];
 
 // The plane enters off-screen left, orbits the middle container, and leaves right.
@@ -53,7 +52,6 @@ function SearchOverlay({ onTrack, loading, hidden, source, onSourceChange, onSee
     : SUGGESTIONS
       .filter(s => !q || s.key.startsWith(q) || s.code.replace(/\s/g, '').toUpperCase().startsWith(q))
       .slice(0, 5);
-  const examples = source === 'demo' ? SUGGESTIONS.map(s => s.code) : EXAMPLES;
   const showLiveRow = source === 'live' && q.length >= 2;
   const rowCount = matches.length + (showLiveRow ? 1 : 0);
 
@@ -230,14 +228,14 @@ function SearchOverlay({ onTrack, loading, hidden, source, onSourceChange, onSee
         {/* Example chips */}
         <div className="intro flex items-center gap-2 mt-5 flex-wrap justify-center" style={{ '--intro-delay': '340ms' }}>
           <span className="text-xs font-bold text-ink/40 tracking-wider">TRY:</span>
-          {examples.map(ex => (
+          {SUGGESTIONS.map(s => (
             <button
-              key={ex}
-              onClick={() => submit(ex)}
+              key={s.key}
+              onClick={() => submit(s.code)}
               className="font-bold text-xs border-3 border-ink shadow-neo-sm px-3 py-1.5 bg-white
                          hover:bg-yellow hover:shadow-none hover:translate-x-[2px] hover:translate-y-[2px]
                          transition-all duration-100"
-            >{ex}</button>
+            >{s.code}</button>
           ))}
         </div>
 
