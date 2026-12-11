@@ -4,6 +4,16 @@ const TO_RAD = Math.PI / 180;
 const EARTH_R_KM = 6371;
 const CRUISE_KMH = 850;
 
+/** Central angle between two coordinates, in radians (haversine). */
+function centralAngle(lat1, lng1, lat2, lng2) {
+  const dφ = (lat2 - lat1) * TO_RAD;
+  const dλ = (lng2 - lng1) * TO_RAD;
+  const a =
+    Math.sin(dφ / 2) ** 2 +
+    Math.cos(lat1 * TO_RAD) * Math.cos(lat2 * TO_RAD) * Math.sin(dλ / 2) ** 2;
+  return 2 * Math.asin(Math.sqrt(a));
+}
+
 /**
  * Points along the great-circle arc between two coordinates, as [lat, lng] pairs.
  * The endpoint trig is invariant across steps, so it is hoisted out of the loop
@@ -17,10 +27,7 @@ export function gcArc(lat1, lng1, lat2, lng2, steps = 80) {
   const sinλ1 = Math.sin(λ1), cosλ1 = Math.cos(λ1);
   const sinλ2 = Math.sin(λ2), cosλ2 = Math.cos(λ2);
 
-  const a =
-    Math.sin((φ2 - φ1) / 2) ** 2 +
-    cosφ1 * cosφ2 * Math.sin((λ2 - λ1) / 2) ** 2;
-  const c = 2 * Math.asin(Math.sqrt(a));
+  const c = centralAngle(lat1, lng1, lat2, lng2);
 
   const pts = new Array(steps + 1);
   if (c === 0) {
@@ -54,12 +61,7 @@ export function bearing(lat1, lng1, lat2, lng2) {
 
 /** Great-circle distance between two airports, in km. */
 export function gcDistanceKm(from, to) {
-  const dLat = (to.lat - from.lat) * TO_RAD;
-  const dLng = (to.lng - from.lng) * TO_RAD;
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(from.lat * TO_RAD) * Math.cos(to.lat * TO_RAD) * Math.sin(dLng / 2) ** 2;
-  return EARTH_R_KM * 2 * Math.asin(Math.sqrt(a));
+  return EARTH_R_KM * centralAngle(from.lat, from.lng, to.lat, to.lng);
 }
 
 /** Rough block time between two airports at cruise speed, as "5h 30m" (or "—"). */
