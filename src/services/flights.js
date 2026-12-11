@@ -99,12 +99,23 @@ export async function lookupFlight(rawInput) {
   let payload;
   try {
     const res = await fetch(`/api/flight/${parsed.prefix}${parsed.number}`, { signal: ctrl.signal });
+    // Read once as text: a missing /api route is served the SPA's index.html, and parsing
+    // that as JSON would surface a cryptic "Unexpected token '<'" instead of the cause.
+    const raw = await res.text();
+    try {
+      payload = raw ? JSON.parse(raw) : null;
+    } catch {
+      payload = null;
+    }
+    if (!payload) {
+      throw new Error(res.ok
+        ? 'Flight API returned a non-JSON response. Serve the app with `npm run dev:api`, not plain Vite.'
+        : `HTTP ${res.status}`);
+    }
     if (!res.ok) {
       // The relay reports its own failures as JSON; surface that text, it is user-facing
-      const detail = await res.json().catch(() => null);
-      throw new Error(detail?.error ?? `HTTP ${res.status}`);
+      throw new Error(payload.error ?? `HTTP ${res.status}`);
     }
-    payload = await res.json();
   } catch (err) {
     if (err.name === 'AbortError') throw new Error('Request timed out');
     throw err;
