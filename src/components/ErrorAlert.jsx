@@ -1,8 +1,8 @@
-export default function ErrorAlert({ message, onRetry, onDismiss }) {
-  if (!message) return null;
+export default function ErrorAlert({ error, onRetry, onDismiss }) {
+  if (!error) return null;
 
-  const isDemo = message.includes('demo data');
-  const lines  = message.split('\n').filter(Boolean);
+  const isDemo = error.demo;
+  const lines  = error.message.split('\n').filter(Boolean);
 
   return (
     <>

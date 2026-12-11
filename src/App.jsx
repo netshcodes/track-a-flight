@@ -48,7 +48,7 @@ export default function App() {
       {showRoute && <DetailsPanel flight={flight} onBack={goBack} />}
       {showRoute && <MobileSheet flight={flight} onDismiss={goBack} />}
 
-      <ErrorAlert message={error} onRetry={retry} onDismiss={dismissError} />
+      <ErrorAlert error={error} onRetry={retry} onDismiss={dismissError} />
 
     </div>
   );

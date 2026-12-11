@@ -88,16 +88,22 @@ export function useFlightTracker() {
         const demo = key ? FLIGHTS[key] : null;
 
         if (!demo) {
-          setError(apiError
-            ? `Could not track "${query.toUpperCase()}": ${apiError}`
-            : `Flight "${query.toUpperCase()}" wasn't found. It may not be airborne right now.`);
+          setError({
+            message: apiError
+              ? `Could not track "${query.toUpperCase()}": ${apiError}`
+              : `Flight "${query.toUpperCase()}" wasn't found. It may not be airborne right now.`,
+            demo: false,
+          });
           return;
         }
 
         flightData = demo;
-        setError(apiError
-          ? `Live data unavailable: ${apiError}\n\nShowing demo data for ${demo.flightNumber}.`
-          : `Couldn't load live data. Showing demo data for ${demo.flightNumber}.`);
+        setError({
+          message: apiError
+            ? `Live data unavailable: ${apiError}\n\nShowing demo data for ${demo.flightNumber}.`
+            : `Couldn't load live data. Showing demo data for ${demo.flightNumber}.`,
+          demo: true,
+        });
       }
 
       if (alreadyTracking) {
