@@ -18,9 +18,9 @@ import { forwardRef } from 'react';
  * Sizing lives in .map-tracked (see index.css) so the map clears the navbar and the
  * details sheet on mobile, and the details panel on desktop.
  */
-const FlightMap = forwardRef(function FlightMap({ visible }, ref) {
+const FlightMap = forwardRef(function FlightMap({ visible, fleet }, ref) {
   return (
-    <div className={`absolute inset-0 isolate z-0 ${visible ? 'map-tracked' : 'invisible'}`}>
+    <div className={`absolute inset-0 isolate z-0 ${visible ? 'map-tracked' : 'invisible'} ${fleet ? 'map-fleet' : ''}`}>
       <div id="globe-container" ref={ref} className="w-full h-full" />
     </div>
   );

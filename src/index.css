@@ -14,8 +14,12 @@
    on the right for the details panel. */
 .map-tracked { top: 60px; bottom: 40vh; }
 
+/* The fleet view has no details panel or mobile sheet, so the map takes the full frame. */
+.map-tracked.map-fleet { bottom: 0; }
+
 @media (min-width: 768px) {
   .map-tracked { top: 0; bottom: 0; right: clamp(280px, 30vw, 400px); }
+  .map-tracked.map-fleet { right: 0; }
 }
 
 /* Schedule strip — pinned inside the map viewport, so on mobile it has to clear the

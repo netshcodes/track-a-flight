@@ -38,7 +38,7 @@ const ENTER_HINT = (
 );
 
 // Memoized: stays mounted behind the map in tracked mode, so App re-renders shouldn't reach it
-function SearchOverlay({ onTrack, loading, hidden, source, onSourceChange }) {
+function SearchOverlay({ onTrack, loading, hidden, source, onSourceChange, onSeeAll }) {
   const [query, setQuery]       = useState('');
   const [activeIdx, setActiveIdx] = useState(-1);
   const [focused, setFocused]   = useState(false);
@@ -242,6 +242,18 @@ function SearchOverlay({ onTrack, loading, hidden, source, onSourceChange }) {
             >{ex}</button>
           ))}
         </div>
+
+        {/* Every bundled flight on one map */}
+        <button
+          onClick={onSeeAll}
+          className="intro mx-auto w-fit mt-4 flex items-center gap-2 font-black text-xs
+                     tracking-wider uppercase border-3 border-ink shadow-neo-sm px-4 py-2 bg-white
+                     hover:bg-yellow hover:shadow-none hover:translate-x-[2px] hover:translate-y-[2px]
+                     transition-all duration-100"
+          style={{ '--intro-delay': '420ms' }}
+        >
+          See all flights <span aria-hidden="true">→</span>
+        </button>
       </div>
 
       {/* Confirm before a live lookup on an incomplete code */}
