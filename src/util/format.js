@@ -21,12 +21,6 @@ export function fmtDate(date) {
   return dateFmt.format(date);
 }
 
-/** Minutes as "2h 25m". */
-export function fmtMinutes(totalMin) {
-  const m = Math.max(0, Math.round(totalMin));
-  return `${Math.floor(m / 60)}h ${m % 60}m`;
-}
-
 /** Parse a "5h 30m" duration string back into minutes. */
 export function parseDurationMin(duration) {
   const [h, m] = (duration || '0h 0m')
