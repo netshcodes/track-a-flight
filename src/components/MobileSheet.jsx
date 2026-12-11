@@ -1,11 +1,10 @@
-import { memo, useRef, useState } from 'react';
+import { memo, useState } from 'react';
 import { clsx } from 'clsx';
 import { STATUS_KIND } from '../constants/index.js';
 import { progressPercent, statusKind } from '../util/index.js';
 
 // Memoized: only re-render when the flight changes, not on every App render
 function MobileSheet({ flight: f, onDismiss }) {
-  const sheetRef   = useRef(null);
   const [collapsed, setCollapsed] = useState(false);
   const pct  = progressPercent(f);
   const kind = statusKind(f.status);
@@ -18,7 +17,6 @@ function MobileSheet({ flight: f, onDismiss }) {
 
   return (
     <div
-      ref={sheetRef}
       className="absolute bottom-0 left-0 right-0 z-30 bg-cream border-t-3 border-ink
                  md:hidden overflow-y-auto neo-scroll"
       style={{ maxHeight: '60vh', transform: 'translateY(0)' }}

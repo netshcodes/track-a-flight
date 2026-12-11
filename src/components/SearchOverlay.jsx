@@ -1,4 +1,4 @@
-import React, { memo, useState, useRef, useEffect, useCallback } from 'react';
+import { memo, useState, useRef, useEffect, useCallback } from 'react';
 import { SUGGESTIONS } from '../constants/index.js';
 import { clsx } from 'clsx';
 
