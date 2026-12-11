@@ -161,7 +161,7 @@ function SearchOverlay({ onTrack, loading, hidden, source, onSourceChange }) {
         </p>
 
         {/* Search box */}
-        <div className="intro relative" style={{ '--intro-delay': '260ms' }}>
+        <div className="intro relative z-10" style={{ '--intro-delay': '260ms' }}>
           <div className="flex items-center gap-3 bg-white border-3 border-ink shadow-neo px-4 transition-all duration-100
                           focus-within:shadow-neo-lg focus-within:-translate-x-[2px] focus-within:-translate-y-[2px]">
             {/* Search icon */}
