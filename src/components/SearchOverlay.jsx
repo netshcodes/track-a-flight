@@ -185,7 +185,7 @@ function SearchOverlay({ onTrack, loading, hidden, source, onSourceChange, onSee
           </div>
 
           {/* Suggestion list + live search row */}
-          {(focused || source === 'demo') && rowCount > 0 && (
+          {focused && rowCount > 0 && (
             <div className="absolute top-full left-0 right-0 bg-white border-3 border-ink border-t-0 shadow-neo z-30 max-h-[min(320px,50vh)] overflow-y-auto neo-scroll">
               {matches.map((s, i) => (
                 <div
